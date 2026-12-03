@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   User,
   Mail,
@@ -17,6 +17,7 @@ import {
   Copy,
   Check,
   Shield,
+  Upload,
 } from 'lucide-react';
 import { useApp } from '@/components/auth/AppContext';
 import { SupportTicket, getUserUID, formatIdNumber } from '@/lib/types';
@@ -57,6 +58,11 @@ export const ClientPortal = () => {
   // UID copy feedback
   const [copiedUid, setCopiedUid] = useState(false);
 
+  // Document upload state for registered users
+  const docFileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const [docUploadMsg, setDocUploadMsg] = useState<{ success: boolean; text: string } | null>(null);
+
   // New ticket state
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketCategory, setTicketCategory] = useState<SupportTicket['category']>('Técnico');
@@ -82,6 +88,33 @@ export const ClientPortal = () => {
 
   const handleIdTypeChange = async (newType: boolean) => {
     await updateUser(currentUser.id, { idType: newType });
+  };
+
+  const handleDocUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setDocUploadMsg({ success: false, text: 'Selecciona una imagen válida (PNG, JPG, JPEG).' });
+      return;
+    }
+    setIsUploadingDoc(true);
+    setDocUploadMsg(null);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        await updateUser(currentUser.id, { idPhotoUrl: reader.result as string });
+        setDocUploadMsg({ success: true, text: 'Cédula actualizada correctamente.' });
+      } catch {
+        setDocUploadMsg({ success: false, text: 'Error al guardar la imagen.' });
+      } finally {
+        setIsUploadingDoc(false);
+      }
+    };
+    reader.onerror = () => {
+      setIsUploadingDoc(false);
+      setDocUploadMsg({ success: false, text: 'No se pudo leer el archivo.' });
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleResendEmail = async () => {
@@ -604,14 +637,37 @@ export const ClientPortal = () => {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setSelectedPhotoModal(currentUser.idPhotoUrl)}
-                  className="w-full mt-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg border border-slate-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Eye className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Inspeccionar Imagen Completa</span>
-                </button>
+                <div className="flex flex-col gap-2 mt-3">
+                  <input
+                    type="file"
+                    ref={docFileInputRef}
+                    onChange={handleDocUpload}
+                    accept="image/*"
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={isUploadingDoc}
+                    onClick={() => docFileInputRef.current?.click()}
+                    className="w-full py-1.5 bg-[#d9251d] hover:bg-[#b81c15] disabled:opacity-50 text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{isUploadingDoc ? 'Subiendo Cédula...' : 'Subir / Actualizar Cédula'}</span>
+                  </button>
+                  {docUploadMsg && (
+                    <p className={`text-[11px] font-semibold ${docUploadMsg.success ? 'text-emerald-400' : 'text-red-400'}`}>
+                      {docUploadMsg.text}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPhotoModal(currentUser.idPhotoUrl)}
+                    className="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg border border-slate-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Inspeccionar Imagen Completa</span>
+                  </button>
+                </div>
               </div>
 
               {/* Column 3: Resumen de Seguridad & Auditoría */}
@@ -631,14 +687,26 @@ export const ClientPortal = () => {
                           ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                           : 'bg-red-500/10 border-red-500/30 text-red-300'
                       }`}>
-                      <div className="font-bold flex items-center gap-1.5">
-                        {isApproved ? <CheckCircle2 className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
-                        <span>{isApproved ? 'Expediente Verificado' : 'Revisión en Proceso'}</span>
+                      <div className="font-bold flex items-center justify-between gap-1.5">
+                        <span className="flex items-center gap-1.5">
+                          {isApproved ? <CheckCircle2 className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
+                          <span>{isApproved ? 'approved — Expediente Verificado' : isPending ? 'pending — Revisión en Proceso' : 'denied — Expediente Rechazado'}</span>
+                        </span>
+                        {currentUser.visibleToViewers && (
+                          <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 text-[10px] font-bold">
+                            profile sent
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] mt-1 opacity-90 leading-tight">
                         {isApproved
-                          ? 'Tu expediente se encuentra certificado en la base de datos de auditoría externa para nómina.'
-                          : 'Tus documentos están siendo validados por el equipo administrativo.'}
+                          ? `Tu expediente se encuentra certificado. Lote asignado: ${currentUser.batchId || 'En asignación'}.`
+                          : isPending
+                            ? 'Tus documentos están siendo validados por el equipo administrativo.'
+                            : 'Tu expediente fue marcado como denied. Revisa tus datos o contacta a soporte.'}
+                      </p>
+                      <p className="text-[10px] mt-1.5 text-amber-300/90 font-semibold">
+                        Aviso: Editar tus datos personales requerirá una nueva verificación.
                       </p>
                     </div>
 

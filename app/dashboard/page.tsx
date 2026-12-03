@@ -20,10 +20,12 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/components/auth/AppContext';
 import { AdminMetrics } from '@/components/admin/AdminMetrics';
-
+import { PaymentBatchesPanel } from '@/components/admin/PaymentBatchesPanel';
+import { AdminActivityGraph } from '@/components/admin/AdminActivityGraph';
+import { SummaryPieCard } from '@/components/admin/SummaryPieCard';
 
 export default function AdminDashboardPage() {
-  const { currentUser, isSupabaseLoading, users, tickets, news, refreshSupabaseUsers } = useApp();
+  const { currentUser, isSupabaseLoading, users, tickets, news, refreshSupabaseUsers, updateUser } = useApp();
   const router = useRouter();
 
   useEffect(() => {
@@ -95,125 +97,27 @@ export default function AdminDashboardPage() {
           />
         </div>
 
-        {/* Visual Analytics & Graphs Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Status Distribution Chart Card */}
-          <div className="bg-slate-100 border border-slate-800 rounded-2xl p-6 shadow-lg lg:col-span-2 space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <div>
-                <h3 className="text-base font-bold text-black">Distribución de Estatus de Expedientes</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Porcentaje de avance sobre el total registrado</p>
-              </div>
-              <span className="text-xs font-mono font-bold text-indigo-800 bg-indigo-950/60 px-2.5 py-1 rounded-full border border-indigo-800/40">
-                Total: {totalUsers}
-              </span>
-            </div>
-
-            {/* Visual Multi-Segment Bar */}
-            <div className="space-y-2">
-              <div className="h-6 w-full bg-slate-800 rounded-lg overflow-hidden flex shadow-inner">
-                <div
-                  style={{ width: `${approvalRate}%` }}
-                  className="bg-emerald-500 hover:bg-emerald-400 transition-all flex items-center justify-center text-[10px] font-black text-white"
-                  title={`Aprobados: ${approvedUsers} (${approvalRate}%)`}
-                >
-                  {approvalRate > 8 ? `${approvalRate}%` : ''}
-                </div>
-                <div
-                  style={{ width: `${pendingRate}%` }}
-                  className="bg-amber-500 hover:bg-amber-400 transition-all flex items-center justify-center text-[10px] font-black text-white"
-                  title={`Pendientes: ${pendingReviews} (${pendingRate}%)`}
-                >
-                  {pendingRate > 8 ? `${pendingRate}%` : ''}
-                </div>
-                <div
-                  style={{ width: `${rejectedRate}%` }}
-                  className="bg-red-500 hover:bg-red-400 transition-all flex items-center justify-center text-[10px] font-black text-white"
-                  title={`Rechazados: ${rejectedUsers} (${rejectedRate}%)`}
-                >
-                  {rejectedRate > 8 ? `${rejectedRate}%` : ''}
-                </div>
-              </div>
-
-              {/* Legend & Stats */}
-              <div className="grid grid-cols-3 gap-3 pt-4">
-                <div className="bg-emerald-400/20 p-3 rounded-xl border border-emerald-900/30">
-                  <div className="flex items-center gap-1.5 text-xs text-emerald-800 font-bold mb-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Aprobados</span>
-                  </div>
-                  <div className="text-xl font-black text-black">{approvedUsers}</div>
-                  <div className="text-[11px] text-black">{approvalRate}% del censo</div>
-                </div>
-
-                <div className="bg-amber-400/20 p-3 rounded-xl border border-amber-900/30">
-                  <div className="flex items-center gap-1.5 text-xs text-amber-800 font-bold mb-1">
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>Pendientes</span>
-                  </div>
-                  <div className="text-xl font-black text-black">{pendingReviews}</div>
-                  <div className="text-[11px] text-black">{pendingRate}% por revisar</div>
-                </div>
-
-                <div className="bg-red-400/20 p-3 rounded-xl border border-red-900/30">
-                  <div className="flex items-center gap-1.5 text-xs text-red-800 font-bold mb-1">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>Rechazados</span>
-                  </div>
-                  <div className="text-xl font-black text-black">{rejectedUsers}</div>
-                  <div className="text-[11px] text-black">{rejectedRate}% corregir</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick action alert */}
-            {pendingReviews > 0 && (
-              <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <Clock className="w-5 h-5 text-amber-400 shrink-0" />
-                  <span className="text-xs text-amber-200">
-                    Hay <strong>{pendingReviews}</strong> cédulas en cola de revisión listas para auditar.
-                  </span>
-                </div>
-                <Link
-                  href="/listing"
-                  className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold uppercase rounded-lg transition-colors whitespace-nowrap"
-                >
-                  Revisar ahora →
-                </Link>
-              </div>
-            )}
+        {/* Payment Batches Management */}
+        <PaymentBatchesPanel
+          users={users}
+          onAssignUserBatch={(userId, batchId) => updateUser(userId, { batchId })}
+        />
+        {/* Line Graph (Left 2 cols) + Condensed Pie Summary (Right 1 col) */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+          <div className="lg:col-span-2">
+            <AdminActivityGraph />
           </div>
 
-          {/* Demographic & ID Type Breakdown */}
-          <div className="bg-slate-100 border border-slate-900 rounded-2xl p-6 shadow-lg space-y-6 flex flex-col justify-between">
-
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="text-base font-bold text-black">Nacionalidad de Documento</h3>
-              <CreditCard className="w-4 h-4 text-black" />
-            </div>
-
-            <div className="space-y-4 pt-4">
-              <div>
-                <div className="flex justify-between text-xs font-bold mb-1">
-                  <span className="text-black">Cédula Venezolana (V-)</span>
-                  <span className="text-black font-mono">{venezuelanCount} ({totalUsers > 0 ? Math.round((venezuelanCount / totalUsers) * 100) : 0}%)</span>
-                </div>
-                <div className="h-3 w-full bg-slate-900 rounded-full overflow-hidden">
-                  <div
-                    style={{ width: `${totalUsers > 0 ? (venezuelanCount / totalUsers) * 100 : 0}%` }}
-                    className="h-full bg-blue-800 rounded-full"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="p-4 bg-slate-100 rounded-xl border border-slate-800 text-xs space-y-1.5">
-              <div className="text-black uppercase tracking-wider font-bold text-black">Auditoría Externa</div>
-              <div className="text-black">
-                <strong className="text-indigo-400">{viewerAllowedUsers}</strong> usuarios habilitados para exportación en nómina oficial.
-              </div>
-            </div>
+          <div className="lg:col-span-1">
+            <SummaryPieCard
+              totalUsers={totalUsers}
+              approvedUsers={approvedUsers}
+              pendingReviews={pendingReviews}
+              rejectedUsers={rejectedUsers}
+              venezuelanCount={venezuelanCount}
+              foreignCount={foreignCount}
+              viewerAllowedUsers={viewerAllowedUsers}
+            />
           </div>
         </div>
       </div>

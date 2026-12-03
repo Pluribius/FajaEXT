@@ -1,0 +1,77 @@
+<role>
+You are a Senior Full-Stack & Frontend Engineer executing Batch 1 of critical bug fixes on the FAJAEXT application (`IndustrialHero`, Auth/Registration/Login modals, and ID document upload).
+Constraints:
+- Fix only the four targeted bugs listed in <context> without altering unrelated views (/tickets, /news, /listing, /export) or breaking existing Spanish UI copy and visual styling guidelines.
+- Ensure changes compile cleanly under `npm run build` (Next.js 16.3.5 / Turbopack) with zero TypeScript or hydration errors, and can be verified directly against the running local dev server.
+</role>
+
+<context>
+  <doc id="local_dev_environment">
+    The project is running locally in the Antigravity console via `npm run dev` with environment variables loaded from `.env.local`:
+    - Framework / Bundler: Next.js 16.3.5 (Turbopack)
+    - Local URL: http://localhost:3000
+    - Network URL: http://192.168.0.103:3000
+    - Environments: .env.local
+    You can test and inspect live behavior directly against `http://localhost:3000` (and `http://192.168.0.103:3000` if checking network/mobile viewports) while `npm run dev` is active.
+  </doc>
+  <doc id="fix_4_hero_video_production">
+    Location: Landing -> `IndustrialHero` component.
+    Problem: `HERO_VIDEOS` (`/video/boat.mp4`, `/video/drill.mp4`, `/video/oilfield.mp4`, `/video/deck.mp4`) fails to display on initial page load in Vercel production hosting, and only appears if the user manually reloads the page.
+    Root cause & requirements:
+    - `selectedVideo` initializes as `null` and `isVideoReady` as `false`. On cold production loads (before browser cache is warm), hydration timing or missed `onCanPlay` events can leave `isVideoReady` stuck at `false` or prevent the `<video>` element from loading/playing.
+    - Fix the video initialization, `<video>` attributes (`autoPlay`, `muted`, `loop`, `playsInline`, `preload="auto"`), `ref.current.load()` / `play()` handling, and readiness event listeners (`onLoadedData`, `onCanPlay`, plus checking `videoRef.current.readyState >= 2` on mount/selection) so the video renders and plays reliably on the very first visit in Vercel production without requiring a page reload.
+    - Provide a graceful visual fallback/poster state while buffering or if autoplay is blocked by the browser, and verify all `/public/video/*.mp4` paths match exact case-sensitive filenames.
+  </doc>
+  <doc id="fix_5_user_id_digit_flipping">
+    Location: Auth / Registration input & submission logic.
+    Problem: When a user inputs their user ID (cédula), the order of the digits is reversed (`12345` becomes `54321`).
+    Requirements:
+    - Audit both the frontend input component (`onChange` handler, cursor management, formatting helpers, `dir` attributes) and the auth registration submission/backend handler to find where the digits are being reversed.
+    - Fix the reversal in both frontend display/state and backend persistence (if affected) so `12345` stays `12345` at every step.
+  </doc>
+  <doc id="fix_6_login_modal_staying_open">
+    Location: Login modal / `AuthModal` / `AppContext`.
+    Problem: After a user logs in successfully, the login modal stays open for too long instead of closing promptly.
+    Requirements:
+    - Close the login modal immediately upon successful authentication state resolution (or after a brief, crisp confirmation transition <= 300ms) and ensure loading/submitting states reset cleanly so the user is not stuck staring at an open modal.
+  </doc>
+  <doc id="fix_7_registered_users_id_upload">
+    Location: Login / User ID document upload flow.
+    Problem: Already-registered users cannot upload their ID document (cédula).
+    Requirements:
+    - Inspect the ID document upload flow for registered users (both in the auth/post-login prompt and user profile/account area if shared) to identify why the upload button, file input, state handler, or API/storage submission fails or is hidden/disabled.
+    - Restore working ID document file selection, validation, preview, and upload persistence for registered users.
+  </doc>
+</context>
+
+<instructions>
+1. Locate `IndustrialHero`, `AuthModal` / login & registration components, `AppContext` / auth handlers, and the ID document upload component/endpoint in the codebase.
+2. Fix Fix #4 (`IndustrialHero`): ensure cold-load video selection, `readyState` checks, `load()`/`play()` calls, and case-sensitive `/public/video/*.mp4` paths work reliably on first load in Vercel production without a reload.
+3. Fix Fix #5 (ID digit reversal): trace the user ID field from keyboard input through form state and auth submission/storage, eliminating any `.reverse()` or prepending input bug so `12345` stays `12345`.
+4. Fix Fix #6 (Login modal delay): ensure successful login closes the modal immediately without lingering timers or blocked state transitions.
+5. Fix Fix #7 (Registered user ID upload): trace and repair the file input, upload handler, and persistence for registered users uploading their ID document.
+6. Test against the local dev server (`http://localhost:3000` / `http://192.168.0.103:3000` with `.env.local` via `npm run dev`) and run `npm run build` (Next.js 16.3.5 / Turbopack) to confirm zero build or TypeScript errors and no regressions in existing UI styling.
+7. Output a clear summary inside <answer> following <format>.
+</instructions>
+
+<examples>
+  <example>
+    <input>Hero video shows black/blank background on first Vercel visit because `onCanPlay` already fired before React attached the listener or `selectedVideo` was set post-hydration.</input>
+    <output>Select the video cleanly, attach `ref` to `<video muted autoPlay loop playsInline preload="auto">`, check `if (video.readyState >= 2) setIsVideoReady(true)` inside `useEffect`, call `video.load()` and `video.play().catch(() => {})` when `selectedVideo` updates, and listen to both `onLoadedData` and `onCanPlay`.</output>
+  </example>
+  <example>
+    <input>Typing `12345` into the user ID input renders or saves `54321`.</input>
+    <output>Remove the digit-reversing transformation / fix the controlled input `onChange` handler (and any backend normalizer if present) so typing `12345` displays and stores `12345`.</output>
+  </example>
+</examples>
+
+<format>
+Provide your final report inside <answer>...</answer> with:
+1. Modified Files
+2. Root Cause & Fix Summary for Each Issue:
+   - Fix #4: Landing Hero Video in Production
+   - Fix #5: User ID Digit Flipping
+   - Fix #6: Login Modal Close Timing
+   - Fix #7: Registered User ID Document Upload
+3. Local Dev & Build Verification Notes (`http://localhost:3000` / `npm run dev` / `npm run build`)
+</format>

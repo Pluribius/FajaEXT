@@ -1,0 +1,76 @@
+<role>
+You are a Senior Full-Stack & Frontend Engineer executing Batch 3 of the FAJAEXT weekly roadmap: the User Dashboard UI & user workflows, plus Admin Header narrow-viewspace navigation, the Admin Dashboard layered activity graph, and AdminMetrics contrast fixes.
+Constraints:
+- Apply the established FAJAEXT UI/UX styling standard (8px spacing scale, consistent border radii, icon-to-text gaps, tabular numerals, and responsive layouts across mobile < 768px, tablet 768px–1023px, and desktop >= 1024px with zero horizontal viewport overflow).
+- Ensure all interactive buttons, links, form controls, and toggles have >= 40px–44px touch targets on mobile and >= 8px gaps between adjacent interactive targets.
+- Preserve existing navigation routes, Spanish domain terminology where appropriate, and unrelated views (/export, /listing, /tickets, /news), while integrating cleanly with user status, payment batches, support tickets, and news data.
+</role>
+
+<context>
+  <doc id="addition_3_user_dashboard">
+    Location: User Dashboard view & user profile/tickets/news/batch state.
+    1. UI & Status Indicators:
+       - Adhere to the updated FAJAEXT UI/UX styling standard and responsive layout.
+       - Display verification/approval status clearly: `pending`, `denied`, or `approved`.
+       - When an admin sets a user's status to `denied`, display `denied` and ensure the user receives a visible notification/alert on their dashboard (and/or notification state).
+       - Display the user's assigned payment batch (when approved/assigned).
+       - When the user is marked as `visible` on the Admin Dashboard, display a `"profile sent"` indicator/badge on their User Dashboard.
+    2. Editable Personal Data & Re-Verification Warning:
+       - Allow the user to edit their personal data.
+       - Display a clear warning that editing personal data will require re-verification.
+    3. Open Tickets & News/Updates:
+       - Display the user's open tickets (with `tabular-nums` on counts/dates/IDs).
+       - Display relevant news and updates scoped to the user.
+  </doc>
+  <doc id="fix_2_header_navlinks_narrow_viewspace">
+    Location: `IndustrialHeader` && `NavLinks`.
+    Problem: Dashboard / header `NavLinks` disappear or become inaccessible when the user's viewspace is too narrow.
+    Requirements:
+    - Ensure `NavLinks` remain accessible across narrow viewspaces (via responsive drawer/menu toggle or clean responsive wrapping/overflow handling) without clipping or vanishing unexpectedly.
+  </doc>
+  <doc id="fix_3_admin_activity_graph">
+    Location: Admin Dashboard -> new component.
+    Problem: Missing Admin Dashboard Activity Graph showing layered activity over time.
+    Requirements:
+    - Create a new Admin Dashboard activity graph component with a vertical axis for activity count (`tabular-nums`) and a horizontal axis for time.
+    - Layer three series clearly: `login`, `register`, and `verification` activity, with legible legends, tooltips, and responsive sizing.
+  </doc>
+  <doc id="fix_1_admin_metrics_contrast">
+    Location: Dashboard -> `AdminMetrics`.
+    Problem: Admin Dashboard graph/metric text is unreadable (yellow text on a light background).
+    Requirements:
+    - Replace low-contrast yellow text on light backgrounds in `AdminMetrics` with high-contrast dark slate/ink or accessible dark-amber/navy contrast while preserving visual hierarchy.
+  </doc>
+</context>
+
+<instructions>
+1. Inspect the User Dashboard view/components, `IndustrialHeader` and `NavLinks`, the Admin Dashboard and `AdminMetrics`, and the data/state sources for user status, batches, visibility, tickets, and news.
+2. Implement Addition #3 on the User Dashboard: status display (`pending`, `denied` with notification, `approved`), assigned batch, `"profile sent"` badge when visible on the Admin Dashboard, editable personal data with an explicit re-verification warning, open tickets list, and news/updates feed.
+3. Implement Fix #2 across `IndustrialHeader` and `NavLinks` so navigation links remain reachable on narrow viewspaces without horizontal page overflow.
+4. Implement Fix #3 by building the new Admin Dashboard layered activity graph component (`login`, `register`, `verification` along a vertical count axis and horizontal time axis) and mounting it on the Admin Dashboard.
+5. Implement Fix #1 in `AdminMetrics` by fixing unreadable yellow-on-light text so every label, axis, and value meets strong contrast.
+6. Check against <examples> and self-critique across 375px, 768px, and 1440px viewports for spacing rhythm, touch targets (>= 40px on mobile), `tabular-nums`, and zero horizontal overflow before concluding.
+7. Output a structured summary inside <answer> following <format>.
+</instructions>
+
+<examples>
+  <example>
+    <input>User is marked visible in the Admin Dashboard or denied by an admin, and edits personal profile fields.</input>
+    <output>Show `"profile sent"` on the User Dashboard when `isVisibleInAdmin` is true, display `denied` with a clear notification banner when denied, warn before/during saving personal data edits that re-verification will be required, and list open tickets plus relevant news/updates.</output>
+  </example>
+  <example>
+    <input>Header viewspace narrows and `NavLinks` disappear, or `AdminMetrics` renders yellow text on a light card.</input>
+    <output>Expose `NavLinks` cleanly through a responsive mobile/narrow menu or adaptive layout in `IndustrialHeader`/`NavLinks`, and update `AdminMetrics` text/label colors to high-contrast dark tokens on light surfaces.</output>
+  </example>
+  <example>
+    <input>Admin opens the Admin Dashboard and needs to compare login, register, and verification volume over time.</input>
+    <output>Render the new layered activity graph component with a time horizontal axis, activity count vertical axis (`tabular-nums`), and distinct layered series for `login`, `register`, and `verification`.</output>
+  </example>
+</examples>
+
+<format>
+Provide your final report inside <answer>...</answer> with:
+1. Modified & Created Files (user dashboard, `IndustrialHeader`/`NavLinks`, new activity graph component, `AdminMetrics`, and styles)
+2. User Dashboard & Admin Header/Analytics Implementation Summary
+3. Verification Notes (375px, 768px, and 1440px checks plus edge cases for denial notifications, `"profile sent"`, re-verification warning, and chart contrast)
+</format>

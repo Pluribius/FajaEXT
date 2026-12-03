@@ -209,6 +209,13 @@ export interface SupportTicket {
   };
 }
 
+export interface PaymentBatch {
+  id: string;
+  name: string;
+  status: 'open' | 'closed';
+  createdAt: string;
+}
+
 export type NewsScope = 'anonymous' | 'users' | 'viewers' | 'admins';
 
 export interface NewsPost {

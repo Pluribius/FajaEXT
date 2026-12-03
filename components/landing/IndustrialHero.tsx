@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowRight, ChevronDown, FileText, Search } from 'lucide-react';
 import { useApp } from '@/components/auth/AppContext';
 
@@ -16,11 +16,26 @@ export const IndustrialHero = () => {
 
   const [selectedVideo, setSelectedVideo] = useState<string | null>(null);
   const [isVideoReady, setIsVideoReady] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     const randomIndex = Math.floor(Math.random() * HERO_VIDEOS.length);
     setSelectedVideo(HERO_VIDEOS[randomIndex]);
   }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !selectedVideo) return;
+
+    if (video.readyState >= 2) {
+      setIsVideoReady(true);
+    }
+
+    video.load();
+    video.play().catch(() => {
+      // Autoplay may be blocked by browser policy; fallback background remains visible
+    });
+  }, [selectedVideo]);
 
   return (
     <>
@@ -33,10 +48,13 @@ export const IndustrialHero = () => {
         {/* Single Video Element - Only downloads the one randomly chosen file */}
         {selectedVideo && (
           <video
+            ref={videoRef}
             autoPlay
-            //loop
+            loop
             muted
             playsInline
+            preload="auto"
+            onLoadedData={() => setIsVideoReady(true)}
             onCanPlay={() => setIsVideoReady(true)}
             className={`absolute inset-0 w-full h-full object-cover z-0 transition-opacity duration-1000 ${isVideoReady ? 'opacity-100' : 'opacity-0'
               }`}

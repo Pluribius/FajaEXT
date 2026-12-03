@@ -443,6 +443,9 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         });
 
         if (!authErr && authData?.user) {
+          // Close modal immediately upon auth success
+          setIsAuthModalOpen(false);
+
           // Fetch their Supabase profile and linked documents
           const profileData = await getProfileById(authData.user.id);
 

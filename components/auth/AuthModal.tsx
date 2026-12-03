@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
@@ -16,10 +16,16 @@ import {
   Eye,
   EyeOff,
   Sparkles,
-  ArrowRight
+  ArrowRight,
+  ArrowLeft,
+  ShieldAlert,
+  Loader2,
 } from 'lucide-react';
 import { useApp } from '@/components/auth/AppContext';
 import { DocumentImage } from '@/lib/DocumentImage';
+
+const REG_DRAFT_KEY = 'fajaext_registration_draft_v1';
+const REG_LOCK_KEY = 'fajaext_reg_lock_v1';
 
 export const AuthModal = () => {
   const {
@@ -29,7 +35,17 @@ export const AuthModal = () => {
     openAuthModal,
     login,
     register,
+    users,
+    tickets,
+    createTicket,
   } = useApp();
+
+  // 6-Stage Registration State (0..5)
+  const [regStage, setRegStage] = useState<number>(0);
+  const [acceptedEula, setAcceptedEula] = useState(false);
+  const [lockedTicketId, setLockedTicketId] = useState<string | null>(null);
+  const [partialMatchPhone, setPartialMatchPhone] = useState('');
+  const [isPartialMatchView, setIsPartialMatchView] = useState(false);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -47,6 +63,121 @@ export const AuthModal = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Restore non-password registration draft & lock state from localStorage
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const rawDraft = window.localStorage.getItem(REG_DRAFT_KEY);
+      if (rawDraft) {
+        const d = JSON.parse(rawDraft);
+        if (typeof d.regStage === 'number') setRegStage(d.regStage);
+        if (typeof d.acceptedEula === 'boolean') setAcceptedEula(d.acceptedEula);
+        if (typeof d.email === 'string') setEmail(d.email);
+        if (typeof d.idType === 'boolean') setIdType(d.idType);
+        if (typeof d.idNumber === 'string') setIdNumber(d.idNumber);
+        if (typeof d.fullName === 'string') setFullName(d.fullName);
+        if (typeof d.phone === 'string') setPhone(d.phone);
+        if (typeof d.idPhotoUrl === 'string') setIdPhotoUrl(d.idPhotoUrl);
+      }
+      const rawLock = window.localStorage.getItem(REG_LOCK_KEY);
+      if (rawLock) {
+        setLockedTicketId(rawLock);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  // Persist non-password registration draft to localStorage
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        REG_DRAFT_KEY,
+        JSON.stringify({
+          regStage,
+          acceptedEula,
+          email,
+          idType,
+          idNumber,
+          fullName,
+          phone,
+          idPhotoUrl,
+        })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [regStage, acceptedEula, email, idType, idNumber, fullName, phone, idPhotoUrl]);
+
+  // Check if locked ticket has been closed by an admin (NODO FINAL / Resuelto)
+  const isRegistrationLocked = React.useMemo(() => {
+    if (!lockedTicketId) return false;
+    const found = tickets.find((t) => t.id === lockedTicketId);
+    if (found && (found.status === 'Resuelto' || found.nodes?.some((n) => n.type === 'end'))) {
+      return false;
+    }
+    return true;
+  }, [lockedTicketId, tickets]);
+
+  const handleStage1Next = () => {
+    setErrorMsg(null);
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanId = idNumber.replace(/\D/g, '');
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setErrorMsg('Por favor ingresa un correo electrónico válido.');
+      return;
+    }
+    if (!cleanId || cleanId.length < 6) {
+      setErrorMsg('El número de cédula debe contener al menos 6 dígitos.');
+      return;
+    }
+
+    const emailMatch = users.find((u) => u.email.toLowerCase() === cleanEmail);
+    const idMatch = users.find((u) => u.idNumber.replace(/\D/g, '') === cleanId);
+
+    if (emailMatch && idMatch && emailMatch.id === idMatch.id) {
+      // Exact match: skip Stage 2 and Stage 3, prefill known non-password fields, jump to Stage 4
+      setFullName(emailMatch.fullName);
+      setPhone(emailMatch.phone || '');
+      setIdPhotoUrl(emailMatch.idPhotoUrl || '');
+      setRegStage(4);
+      return;
+    }
+
+    if (emailMatch || idMatch) {
+      // Partial match: show contact support lock view
+      setIsPartialMatchView(true);
+      return;
+    }
+
+    // No match: proceed normally to Stage 2
+    setRegStage(2);
+  };
+
+  const handlePartialMatchTicketSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    if (!partialMatchPhone.trim()) {
+      setErrorMsg('Debes ingresar un número de teléfono de contacto.');
+      return;
+    }
+
+    await createTicket({
+      subject: `Coincidencia parcial en registro (${idNumber})`,
+      category: 'Documentación',
+      priority: 'Alta',
+      message: `Coincidencia parcial detectada en Etapa 1. Correo: ${email.trim()}, Cédula: ${idNumber}, Teléfono de contacto: ${partialMatchPhone.trim()}.`,
+    });
+
+    const lockId = `LOCK-${Date.now()}`;
+    setLockedTicketId(lockId);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(REG_LOCK_KEY, lockId);
+    }
+    setIsPartialMatchView(false);
+  };
 
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -83,7 +214,9 @@ export const AuthModal = () => {
     const res = await login(email, password);
     setIsSubmitting(false);
 
-    if (!res.success) {
+    if (res.success) {
+      closeAuthModal();
+    } else {
       setErrorMsg(res.error || 'Credenciales incorrectas');
     }
   };
@@ -268,218 +401,307 @@ export const AuthModal = () => {
                   </form>
 
                 </div>
-              ) : (
-                /* REGISTRATION FORM */
-                <form onSubmit={handleRegisterSubmit} className="space-y-4 text-slate-700">
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600">
-                    <strong className="text-slate-900 block mb-0.5">Requisitos Oficiales de Registro:</strong>
-                    Ingresa tus datos gubernamentales reales y adjunta la foto de tu documento para la verificación de seguridad.
+              ) : isRegistrationLocked ? (
+                <div className="p-5 bg-amber-50 border-2 border-amber-300 rounded-xl space-y-3 text-xs text-amber-950">
+                  <div className="flex items-center gap-2 font-black text-sm text-amber-900">
+                    <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0" />
+                    <span>Registro Bloqueado por Verificación de Identidad</span>
                   </div>
-
-                  {/* Full Government Name */}
+                  <p>
+                    Se detectó una coincidencia parcial en tus datos y se generó automáticamente un ticket de soporte (<span className="font-mono font-bold tabular-nums">{lockedTicketId}</span>).
+                    Tu registro permanecerá bloqueado hasta que un administrador cierre el caso con un <strong>NODO FINAL</strong>.
+                  </p>
+                </div>
+              ) : isPartialMatchView ? (
+                <form onSubmit={handlePartialMatchTicketSubmit} className="space-y-4 text-slate-700 text-xs">
+                  <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 space-y-1">
+                    <strong className="block text-sm">Coincidencia Parcial Detectada</strong>
+                    <p>
+                      Solo uno de los datos ingresados (correo o cédula) coincide con un registro manual previo. Por seguridad, ingresa un teléfono de contacto para abrir un ticket de soporte.
+                    </p>
+                  </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Nombre Completo Oficial (Según Cédula) *
-                    </label>
-                    <div className="relative">
-                      <User className="w-5 h-5 absolute left-3 top-3 text-slate-400" />
-                      <input
-                        type="text"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Ej. Carlos Eduardo Valbuena Mendoza"
-                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#d9251d]"
-                      />
+                    <label className="block font-bold text-slate-700 uppercase mb-1">Correo / Cédula</label>
+                    <div className="p-2.5 bg-slate-100 rounded-lg font-mono text-slate-800 tabular-nums">
+                      {email} • {idType ? 'V-' : 'E-'}{idNumber}
                     </div>
                   </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 uppercase mb-1">Teléfono de Contacto *</label>
+                    <input
+                      type="tel"
+                      required
+                      value={partialMatchPhone}
+                      onChange={(e) => setPartialMatchPhone(e.target.value)}
+                      placeholder="+58 414-1234567"
+                      className="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900"
+                    />
+                  </div>
+                  <div className="flex gap-2 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setIsPartialMatchView(false)}
+                      className="min-h-[40px] px-4 py-2 border border-slate-300 rounded-lg font-bold text-slate-700 cursor-pointer"
+                    >
+                      Volver
+                    </button>
+                    <button
+                      type="submit"
+                      className="min-h-[40px] px-4 py-2 bg-[#d9251d] hover:bg-[#b81c15] text-white font-bold rounded-lg cursor-pointer"
+                    >
+                      Crear Ticket y Solicitar Revisión
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                /* 6-STAGE REGISTRATION FORM (Stages 0 to 5) */
+                <form onSubmit={handleRegisterSubmit} className="space-y-4 text-slate-700">
+                  {/* Stage Stepper */}
+                  <div className="grid grid-cols-6 gap-1.5 pb-2 border-b border-slate-200">
+                    {[
+                      { s: 0, label: 'EULA' },
+                      { s: 1, label: 'ID/Correo' },
+                      { s: 2, label: 'Datos' },
+                      { s: 3, label: 'Cédula' },
+                      { s: 4, label: 'Clave' },
+                      { s: 5, label: 'Enviar' },
+                    ].map((item) => (
+                      <div
+                        key={item.s}
+                        className={`text-center py-1.5 px-1 rounded-lg text-[10px] font-bold uppercase tabular-nums ${
+                          regStage === item.s
+                            ? 'bg-[#0e1b29] text-white'
+                            : regStage > item.s
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {item.s}. {item.label}
+                      </div>
+                    ))}
+                  </div>
 
-                  {/* Email and Phone */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Correo Electrónico Válido *
+                  {/* Stage 0: EULA */}
+                  {regStage === 0 && (
+                    <div className="space-y-3 text-xs">
+                      <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg max-h-40 overflow-y-auto text-slate-600 space-y-2">
+                        <strong className="text-slate-900 block">Términos y Condiciones (EULA):</strong>
+                        <p>
+                          Declaro bajo fe de juramento que los datos personales y documentos de identidad suministrados en la plataforma FAJAEXT / ACTA CONVENIO son verídicos y pertenecen al titular.
+                        </p>
+                      </div>
+                      <label className="flex items-center gap-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer min-h-[44px]">
+                        <input
+                          type="checkbox"
+                          checked={acceptedEula}
+                          onChange={(e) => setAcceptedEula(e.target.checked)}
+                          className="w-4 h-4 rounded text-[#d9251d]"
+                        />
+                        <span className="font-bold text-slate-800">Acepto los términos y condiciones</span>
                       </label>
-                      <div className="relative">
-                        <Mail className="w-5 h-5 absolute left-3 top-3 text-slate-400" />
+                      <button
+                        type="button"
+                        disabled={!acceptedEula}
+                        onClick={() => setRegStage(1)}
+                        className="w-full min-h-[42px] py-2.5 bg-[#d9251d] hover:bg-[#b81c15] disabled:bg-slate-300 text-white font-bold text-xs uppercase rounded-lg cursor-pointer"
+                      >
+                        Continuar a Etapa 1
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Stage 1: Email and ID */}
+                  {regStage === 1 && (
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Correo Electrónico *</label>
                         <input
                           type="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="usuario@dominio.com"
-                          className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#d9251d]"
+                          className="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900"
                         />
                       </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Cédula *</label>
+                        <div className="flex gap-2">
+                          <select
+                            value={idType ? 'V' : 'E'}
+                            onChange={(e) => setIdType(e.target.value === 'V')}
+                            className="min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-bold text-slate-800"
+                          >
+                            <option value="V">V-</option>
+                            <option value="E">E-</option>
+                          </select>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            dir="ltr"
+                            value={idNumber}
+                            onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))}
+                            placeholder="Ej. 18492043"
+                            className="flex-1 min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-mono text-slate-900 tabular-nums"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex gap-2 justify-between pt-2">
+                        <button type="button" onClick={() => setRegStage(0)} className="min-h-[40px] px-4 py-2 border border-slate-300 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1">
+                          <ArrowLeft className="w-3.5 h-3.5" /> Atrás
+                        </button>
+                        <button type="button" onClick={handleStage1Next} className="min-h-[40px] px-4 py-2 bg-[#d9251d] hover:bg-[#b81c15] text-white rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1">
+                          Continuar <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
+                  )}
 
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Teléfono de Contacto *
-                      </label>
-                      <div className="relative">
-                        <Phone className="w-5 h-5 absolute left-3 top-3 text-slate-400" />
+                  {/* Stage 2: Full Name and Phone */}
+                  {regStage === 2 && (
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre Completo Oficial *</label>
+                        <input
+                          type="text"
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder="Ej. Carlos Eduardo Valbuena"
+                          className="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Teléfono de Contacto *</label>
                         <input
                           type="tel"
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="+58 414-1234567"
-                          className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#d9251d]"
+                          className="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 tabular-nums"
                         />
                       </div>
-                    </div>
-                  </div>
-
-                  {/* ID Number in Numbers */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Tipo y Número de Documento de Identidad / Cédula *
-                    </label>
-                    <div className="flex gap-2">
-                      <select
-                        value={idType ? 'V' : 'E'}
-                        onChange={(e) => setIdType(e.target.value === 'V')}
-                        className="px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#d9251d] cursor-pointer"
-                      >
-                        <option value="V">V- (Venezolano)</option>
-                        <option value="E">E- (Extranjero)</option>
-                      </select>
-
-                      <div className="relative flex-1">
-                        <CreditCard className="w-5 h-5 absolute left-3 top-3 text-slate-400" />
-                        <input
-                          type="text"
-                          value={idNumber}
-                          onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))}
-                          placeholder="Ej. 18492043"
-                          className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-[#d9251d]"
-                        />
-                      </div>
-                    </div>
-                    <span className="text-[11px] text-slate-500 mt-1 block">
-                      Selecciona V- para nacional o E- para extranjero e ingresa sólo los números.
-                    </span>
-                  </div>
-
-                  {/* ID Photo Upload */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Foto del Documento de Identidad / Cédula *
-                    </label>
-
-                    <input
-                      type="file"
-                      ref={fileInputRef}
-                      onChange={handleFileUpload}
-                      accept="image/*"
-                      className="hidden"
-                    />
-
-                    {idPhotoUrl ? (
-                      <div className="p-3 bg-slate-50 border-2 border-emerald-500/50 rounded-lg flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className="w-16 h-12 rounded bg-slate-200 overflow-hidden border border-slate-300 relative">
-                            <DocumentImage
-                              src={idPhotoUrl}
-                              alt="Documento Adjunto"
-                              objectFit="cover"
-                              showLoadingSpinner={false}
-                            />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                              Foto de documento cargada
-                            </div>
-                            <span className="text-[11px] text-slate-500">
-                              Listo para inspección de seguridad
-                            </span>
-                          </div>
-                        </div>
+                      <div className="flex gap-2 justify-between pt-2">
+                        <button type="button" onClick={() => setRegStage(1)} className="min-h-[40px] px-4 py-2 border border-slate-300 rounded-lg text-xs font-bold cursor-pointer">Atrás</button>
                         <button
                           type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          className="text-xs font-semibold text-[#d9251d] hover:underline"
+                          onClick={() => {
+                            if (!fullName.trim() || !phone.trim()) {
+                              setErrorMsg('Nombre completo y teléfono son requeridos.');
+                              return;
+                            }
+                            setErrorMsg(null);
+                            setRegStage(3);
+                          }}
+                          className="min-h-[40px] px-4 py-2 bg-[#d9251d] text-white rounded-lg text-xs font-bold cursor-pointer"
                         >
-                          Cambiar foto
+                          Continuar
                         </button>
                       </div>
-                    ) : (
-                      <div
-                        onClick={() => fileInputRef.current?.click()}
-                        className="p-4 border-2 border-dashed border-slate-300 hover:border-[#d9251d] bg-slate-50 hover:bg-slate-100/70 rounded-lg cursor-pointer transition-all text-center"
-                      >
-                        <Upload className="w-6 h-6 text-slate-400 mx-auto mb-1.5" />
-                        <div className="text-xs font-bold text-slate-700">
-                          Haz clic para subir foto de tu documento (PNG, JPG)
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          Asegúrate de que el número y nombre sean legibles
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Sample ID buttons for quick testing */}
-                    <div className="mt-2 flex items-center gap-2">
-                      <span className="text-[11px] text-slate-500">¿No tienes foto a mano?</span>
-                      <button
-                        type="button"
-                        onClick={() => useSampleId('/images/formato vacio rif.png')}
-                        className="text-[11px] font-semibold text-slate-700 hover:text-[#d9251d] bg-slate-200/80 px-2 py-0.5 rounded transition-colors"
-                      >
-                        📎 Usar Cédula/RIF de Ejemplo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => useSampleId('/images/formato vacio banavih.png')}
-                        className="text-[11px] font-semibold text-slate-700 hover:text-[#d9251d] bg-slate-200/80 px-2 py-0.5 rounded transition-colors"
-                      >
-                        📎 Formato Banavih
-                      </button>
                     </div>
-                  </div>
+                  )}
 
-                  {/* Password and Confirmation */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Contraseña *
-                      </label>
-                      <div className="relative">
-                        <Lock className="w-5 h-5 absolute left-3 top-3 text-slate-400" />
+                  {/* Stage 3: ID Document Loading */}
+                  {regStage === 3 && (
+                    <div className="space-y-3">
+                      <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept="image/*" className="hidden" />
+                      {idPhotoUrl ? (
+                        <div className="p-3 bg-slate-50 border-2 border-emerald-500/50 rounded-lg flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="w-16 h-12 rounded bg-slate-200 overflow-hidden border border-slate-300">
+                              <DocumentImage src={idPhotoUrl} alt="Documento Adjunto" objectFit="cover" showLoadingSpinner={false} />
+                            </div>
+                            <span className="text-xs font-bold text-emerald-700">Foto cargada</span>
+                          </div>
+                          <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-[40px] px-3 text-xs font-bold text-[#d9251d] cursor-pointer">Cambiar</button>
+                        </div>
+                      ) : (
+                        <div onClick={() => fileInputRef.current?.click()} className="p-5 border-2 border-dashed border-slate-300 hover:border-[#d9251d] bg-slate-50 rounded-lg cursor-pointer text-center">
+                          <Upload className="w-6 h-6 text-slate-400 mx-auto mb-1" />
+                          <div className="text-xs font-bold text-slate-700">Subir foto de tu cédula (PNG, JPG)</div>
+                        </div>
+                      )}
+                      <div className="flex gap-2 justify-between pt-2">
+                        <button type="button" onClick={() => setRegStage(2)} className="min-h-[40px] px-4 py-2 border border-slate-300 rounded-lg text-xs font-bold cursor-pointer">Atrás</button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!idPhotoUrl) {
+                              setErrorMsg('Debes adjuntar la foto de tu documento.');
+                              return;
+                            }
+                            setErrorMsg(null);
+                            setRegStage(4);
+                          }}
+                          className="min-h-[40px] px-4 py-2 bg-[#d9251d] text-white rounded-lg text-xs font-bold cursor-pointer"
+                        >
+                          Continuar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Stage 4: Password Confirmation */}
+                  {regStage === 4 && (
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Contraseña (mín. 6 caracteres) *</label>
                         <input
-                          type={showPassword ? 'text' : 'password'}
+                          type="password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Mínimo 6 caracteres"
-                          className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#d9251d]"
+                          className="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900"
                         />
                       </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Confirmar Contraseña *
-                      </label>
-                      <div className="relative">
-                        <Lock className="w-5 h-5 absolute left-3 top-3 text-slate-400" />
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Confirmar Contraseña *</label>
                         <input
-                          type={showPassword ? 'text' : 'password'}
+                          type="password"
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
-                          placeholder="Repite la contraseña"
-                          className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#d9251d]"
+                          className="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900"
                         />
                       </div>
+                      <div className="flex gap-2 justify-between pt-2">
+                        <button type="button" onClick={() => setRegStage(3)} className="min-h-[40px] px-4 py-2 border border-slate-300 rounded-lg text-xs font-bold cursor-pointer">Atrás</button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!password || password.length < 6 || password !== confirmPassword) {
+                              setErrorMsg('Verifica que ambas contraseñas coincidan y tengan al menos 6 caracteres.');
+                              return;
+                            }
+                            setErrorMsg(null);
+                            setRegStage(5);
+                          }}
+                          className="min-h-[40px] px-4 py-2 bg-[#d9251d] text-white rounded-lg text-xs font-bold cursor-pointer"
+                        >
+                          Revisar Datos
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="w-full py-3 bg-[#d9251d] hover:bg-[#b81c15] text-white font-bold text-sm uppercase tracking-wider rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 mt-2"
-                  >
-                    <span>Registrar Cuenta</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
+                  {/* Stage 5: Review and Submit */}
+                  {regStage === 5 && (
+                    <div className="space-y-3 text-xs">
+                      <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                        <div><strong>Nombre:</strong> {fullName}</div>
+                        <div><strong>Correo:</strong> {email}</div>
+                        <div className="tabular-nums"><strong>Cédula:</strong> {idType ? 'V-' : 'E-'}{idNumber}</div>
+                        <div className="tabular-nums"><strong>Teléfono:</strong> {phone}</div>
+                      </div>
+                      <div className="flex gap-2 justify-between pt-2">
+                        <button type="button" onClick={() => setRegStage(4)} className="min-h-[40px] px-4 py-2 border border-slate-300 rounded-lg text-xs font-bold cursor-pointer">Atrás</button>
+                        <button
+                          type="submit"
+                          disabled={isSubmitting}
+                          className="min-h-[42px] px-5 py-2 bg-[#d9251d] hover:bg-[#b81c15] disabled:opacity-50 text-white rounded-lg text-xs font-bold uppercase inline-flex items-center gap-2 cursor-pointer"
+                        >
+                          {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                          <span>{isSubmitting ? 'Registrando...' : 'Finalizar Registro'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </form>
               )}
             </div>
