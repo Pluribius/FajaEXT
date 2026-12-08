@@ -786,12 +786,25 @@ export const ClientPortal = () => {
         )}
 
         {/* TAB 3: NOTICIAS OFICIALES */}
-        {activeTab === 'noticias' && (
+        {activeTab === 'noticias' && (() => {
+          const userScope =
+            currentUser.role === 'admin'
+              ? 'admins'
+              : currentUser.role === 'viewer'
+                ? 'viewers'
+                : 'users';
+          const visibleNews = news.filter((item) => {
+            const isActive = item.status !== 'inactive';
+            const scopes = item.scopes && item.scopes.length > 0 ? item.scopes : ['anonymous', 'users', 'viewers', 'admins'];
+            return isActive && scopes.includes(userScope);
+          });
+
+          return (
           <div className="bg-[#0b1622]/90 border border-slate-700/60 rounded-xl p-4 shadow-sm backdrop-blur-md space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div>
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                  Comunicados Oficiales & Noticias ({news.length})
+                <h3 className="text-sm font-bold text-white uppercase tracking-wider tabular-nums">
+                  Comunicados Oficiales & Noticias ({visibleNews.length})
                 </h3>
                 <p className="text-xs text-slate-400">
                   Boletines informativos sobre los avances del censo de la Faja Petrolífera del Orinoco.
@@ -799,29 +812,32 @@ export const ClientPortal = () => {
               </div>
             </div>
 
-            {news.length === 0 ? (
+            {visibleNews.length === 0 ? (
               <div className="text-center py-10 text-slate-500 text-xs">
-                No hay comunicados publicados actualmente.
+                No hay comunicados publicados actualmente para tu perfil.
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {news.map((item) => (
+                {visibleNews.map((item) => (
                   <div key={item.id} className="bg-slate-900/90 border border-slate-800 rounded-xl p-4 space-y-2">
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
                       <span className="font-bold text-indigo-400 uppercase tracking-wider">{item.category}</span>
-                      <span>{item.date}</span>
+                      <span className="tabular-nums">{item.date}</span>
                     </div>
                     <h4 className="text-sm font-bold text-white">{item.title}</h4>
                     <p className="text-xs text-slate-300 leading-relaxed">{item.content}</p>
-                    <div className="pt-2 text-[10px] text-slate-500 border-t border-slate-800/80">
-                      Publicado por: {item.author}
-                    </div>
+                    {item.showAuthor !== false && (
+                      <div className="pt-2 text-[10px] text-slate-500 border-t border-slate-800/80">
+                        Publicado por: {item.author}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {/* TAB 4: TICKETS DE SOPORTE */}
         {activeTab === 'soporte' && (

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/components/auth/AppContext';
 import { DocumentImage } from '@/lib/DocumentImage';
+import { validateAndCompressIdImage } from '@/lib/imageValidation';
 
 const REG_DRAFT_KEY = 'fajaext_registration_draft_v1';
 const REG_LOCK_KEY = 'fajaext_reg_lock_v1';
@@ -43,9 +44,20 @@ export const AuthModal = () => {
   // 6-Stage Registration State (0..5)
   const [regStage, setRegStage] = useState<number>(0);
   const [acceptedEula, setAcceptedEula] = useState(false);
+  const [eulaText, setEulaText] = useState<string>('Cargando términos y condiciones...');
+  const [hasScrolledEulaToBottom, setHasScrolledEulaToBottom] = useState(false);
   const [lockedTicketId, setLockedTicketId] = useState<string | null>(null);
   const [partialMatchPhone, setPartialMatchPhone] = useState('');
   const [isPartialMatchView, setIsPartialMatchView] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/eula')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.content) setEulaText(json.content);
+      })
+      .catch(() => {});
+  }, []);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -180,20 +192,16 @@ export const AuthModal = () => {
   };
 
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        setErrorMsg('Por favor selecciona un archivo de imagen válido (PNG, JPG, JPEG).');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        setIdPhotoUrl(reader.result as string);
-        setErrorMsg(null);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    const result = await validateAndCompressIdImage(file);
+    if (!result.valid || !result.dataUrl) {
+      setErrorMsg(result.error || 'Imagen inválida.');
+      return;
     }
+    setIdPhotoUrl(result.dataUrl);
+    setErrorMsg(null);
   };
 
   const useSampleId = (samplePath: string) => {
@@ -258,13 +266,40 @@ export const AuthModal = () => {
     }
 
     setIsSubmitting(true);
+    let finalPhotoUrl = idPhotoUrl;
+
+    try {
+      const nameParts = fullName.trim().split(/\s+/);
+      const firstName = nameParts[0] || 'Usuario';
+      const lastName = nameParts.slice(1).join(' ');
+      const uploadRes = await fetch('/api/upload-id', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          idNumber: cleanId,
+          firstName,
+          lastName,
+          extension: 'jpg',
+          dataUrl: idPhotoUrl,
+        }),
+      });
+      if (uploadRes.ok) {
+        const uploadJson = await uploadRes.json();
+        if (uploadJson?.url) {
+          finalPhotoUrl = uploadJson.url;
+        }
+      }
+    } catch {
+      // Fallback to validated compressed dataUrl
+    }
+
     const res = await register({
       fullName,
       email,
       phone,
       idNumber: cleanId,
       idType,
-      idPhotoUrl,
+      idPhotoUrl: finalPhotoUrl,
       password,
     });
     setIsSubmitting(false);
@@ -286,7 +321,7 @@ export const AuthModal = () => {
             initial={{ opacity: 0, scale: 0.95, y: 15 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 15 }}
-            className="bg-white rounded-2xl shadow-2xl max-w-xl w-full border border-slate-200 overflow-hidden my-8"
+            className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90dvh] flex flex-col border border-slate-200 overflow-hidden my-4"
           >
             {/* Header */}
             <div className="bg-[#0e1b29] text-white p-6 relative border-b-4 border-[#d9251d]">
@@ -340,7 +375,7 @@ export const AuthModal = () => {
             </div>
 
             {/* Body */}
-            <div className="p-6 max-h-[75vh] overflow-y-auto">
+            <div className="p-4 sm:p-6 flex-1 overflow-y-auto">
               {errorMsg && (
                 <div className="mb-5 p-3.5 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-start gap-2.5">
                   <AlertCircle className="w-5 h-5 shrink-0 text-red-600 mt-0.5" />
@@ -481,18 +516,33 @@ export const AuthModal = () => {
                     ))}
                   </div>
 
-                  {/* Stage 0: EULA */}
+                  {/* Stage 0: EULA (Loaded from EULA.mkd with Scroll-to-Bottom Lock) */}
                   {regStage === 0 && (
                     <div className="space-y-3 text-xs">
-                      <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg max-h-40 overflow-y-auto text-slate-600 space-y-2">
-                        <strong className="text-slate-900 block">Términos y Condiciones (EULA):</strong>
-                        <p>
-                          Declaro bajo fe de juramento que los datos personales y documentos de identidad suministrados en la plataforma FAJAEXT / ACTA CONVENIO son verídicos y pertenecen al titular.
-                        </p>
+                      <div
+                        onScroll={(e) => {
+                          const el = e.currentTarget;
+                          if (el.scrollTop + el.clientHeight >= el.scrollHeight - 12) {
+                            setHasScrolledEulaToBottom(true);
+                          }
+                        }}
+                        className="p-4 bg-slate-50 border border-slate-300 rounded-xl h-56 sm:h-72 overflow-y-auto text-slate-700 whitespace-pre-wrap leading-relaxed"
+                      >
+                        {eulaText}
                       </div>
-                      <label className="flex items-center gap-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-lg cursor-pointer min-h-[44px]">
+                      {!hasScrolledEulaToBottom && (
+                        <p className="text-[11px] font-semibold text-amber-700">
+                          Desplázate hasta el final del acuerdo (EULA) para habilitar la aceptación.
+                        </p>
+                      )}
+                      <label
+                        className={`flex items-center gap-2.5 p-2.5 bg-slate-50 border border-slate-200 rounded-lg min-h-[44px] ${
+                          hasScrolledEulaToBottom ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
+                        }`}
+                      >
                         <input
                           type="checkbox"
+                          disabled={!hasScrolledEulaToBottom}
                           checked={acceptedEula}
                           onChange={(e) => setAcceptedEula(e.target.checked)}
                           className="w-4 h-4 rounded text-[#d9251d]"
@@ -501,9 +551,9 @@ export const AuthModal = () => {
                       </label>
                       <button
                         type="button"
-                        disabled={!acceptedEula}
+                        disabled={!hasScrolledEulaToBottom || !acceptedEula}
                         onClick={() => setRegStage(1)}
-                        className="w-full min-h-[42px] py-2.5 bg-[#d9251d] hover:bg-[#b81c15] disabled:bg-slate-300 text-white font-bold text-xs uppercase rounded-lg cursor-pointer"
+                        className="w-full min-h-[42px] py-2.5 bg-[#d9251d] hover:bg-[#b81c15] disabled:bg-slate-300 text-white font-bold text-xs uppercase rounded-lg cursor-pointer disabled:cursor-not-allowed"
                       >
                         Continuar a Etapa 1
                       </button>

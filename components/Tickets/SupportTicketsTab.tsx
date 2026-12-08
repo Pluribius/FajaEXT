@@ -11,6 +11,7 @@ import {
   Search,
   Send,
   ShieldCheck,
+  Trash2,
   UserCheck,
 } from 'lucide-react';
 import { SupportTicket, TicketNode } from '@/lib/types';
@@ -83,6 +84,7 @@ export const SupportTicketsTab: React.FC<SupportTicketsTabProps> = ({
 }) => {
   const [threadOverrides, setThreadOverrides] = useState<Record<string, TicketNode[]>>({});
   const [forkedTickets, setForkedTickets] = useState<SupportTicket[]>([]);
+  const [deletedTicketIds, setDeletedTicketIds] = useState<string[]>([]);
   const [expandedTicketIds, setExpandedTicketIds] = useState<Record<string, boolean>>({});
 
   // Filters: default to OPEN tickets
@@ -96,7 +98,7 @@ export const SupportTicketsTab: React.FC<SupportTicketsTabProps> = ({
   const [closingModeIds, setClosingModeIds] = useState<Record<string, boolean>>({});
 
   const allTicketsWithNodes = useMemo(() => {
-    const combined = [...forkedTickets, ...tickets];
+    const combined = [...forkedTickets, ...tickets].filter((t) => !deletedTicketIds.includes(t.id));
     return combined.map((t) => {
       const nodes = threadOverrides[t.id] || hydrateTicketNodes(t);
       const endNode = nodes.find((n) => n.type === 'end') || null;
@@ -161,6 +163,12 @@ export const SupportTicketsTab: React.FC<SupportTicketsTabProps> = ({
     }));
     setStepDrafts((prev) => ({ ...prev, [ticket.id]: '' }));
 
+    fetch('/api/tickets', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticketId: ticket.id, node: newNode }),
+    }).catch(() => { });
+
     if (!ticket.forkedFrom) {
       replyToTicket(ticket.id, body, 'En Proceso');
     }
@@ -185,9 +193,23 @@ export const SupportTicketsTab: React.FC<SupportTicketsTabProps> = ({
     setClosingDrafts((prev) => ({ ...prev, [ticket.id]: '' }));
     setClosingModeIds((prev) => ({ ...prev, [ticket.id]: false }));
 
+    fetch('/api/tickets', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticketId: ticket.id, node: endNode }),
+    }).catch(() => { });
+
     if (!ticket.forkedFrom) {
       replyToTicket(ticket.id, summary, 'Resuelto');
     }
+  };
+
+  const handleDeleteThread = async (ticketId: string) => {
+    if (!confirm(`¿Eliminar permanentemente el hilo ${ticketId} y todos sus nodos?`)) return;
+    setDeletedTicketIds((prev) => [...prev, ticketId]);
+    await fetch(`/api/tickets?id=${encodeURIComponent(ticketId)}`, {
+      method: 'DELETE',
+    }).catch(() => { });
   };
 
   const handleForkNode = (ticket: SupportTicket, sourceNode: TicketNode) => {
@@ -233,10 +255,10 @@ export const SupportTicketsTab: React.FC<SupportTicketsTabProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h3 className="text-base sm:text-lg font-black tracking-tight">
-              Bandeja Central de Soporte y Nodos
+              Buzón de Soporte
             </h3>
             <p className="text-xs text-slate-300 mt-0.5">
-              Hilos de seguimiento por nodos (inicio, pasos intermedios, bifurcaciones y cierre).
+              Peticiones de soporte de usuarios.
             </p>
           </div>
 
@@ -398,6 +420,16 @@ export const SupportTicketsTab: React.FC<SupportTicketsTabProps> = ({
                 {/* Expanded Thread Body */}
                 {isExpanded && (
                   <div className="px-4 pb-5 pt-2 bg-slate-50/70 border-t border-slate-200 space-y-4">
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteThread(ticket.id)}
+                        className="min-h-[40px] px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Eliminar Hilo</span>
+                      </button>
+                    </div>
                     {/* Start Node */}
                     {startNode && (
                       <div className="bg-white rounded-xl border-2 border-indigo-200 p-4 shadow-xs space-y-2.5">

@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/components/auth/AppContext';
-import { formatIdNumber, getUserUID } from '@/lib/types';
+import { AppUser, PaymentBatch, formatIdNumber, getUserUID } from '@/lib/types';
 import { exportUsersToCSV, exportUsersToExcel } from '@/lib/viewerExports';
 import {
   DEFAULT_REPORT_OPTIONS,
@@ -42,8 +42,17 @@ export default function ExportPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showVisibleScope, setShowVisibleScope] = useState(true);
   const [showInvisibleScope, setShowInvisibleScope] = useState(false);
-  const [showApprovedStatus, setShowApprovedStatus] = useState(true);
-  const [showRejectedStatus, setShowRejectedStatus] = useState(false);
+  const [batches, setBatches] = useState<PaymentBatch[]>([]);
+  const [batchFilter, setBatchFilter] = useState<string>('all');
+
+  useEffect(() => {
+    fetch('/api/admin/payment-batches', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json && Array.isArray(json.batches)) setBatches(json.batches);
+      })
+      .catch(() => {});
+  }, []);
   const [reportOptions, setReportOptions] = useState<ReportOptions>(DEFAULT_REPORT_OPTIONS);
   const [selectedDoc, setSelectedDoc] = useState<SelectedDocument | null>(null);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
@@ -113,8 +122,6 @@ export default function ExportPage() {
 
     setShowVisibleScope(restoredVisible);
     setShowInvisibleScope(restoredInvisible);
-    setShowApprovedStatus(restoredApproved);
-    setShowRejectedStatus(restoredRejected);
     hasHydratedToggles.current = true;
   }, []);
 
@@ -122,17 +129,15 @@ export default function ExportPage() {
   useEffect(() => {
     if (!hasHydratedToggles.current || typeof window === 'undefined') return;
     try {
-      const payload: PersistedExportToggles = {
+      const payload = {
         showVisibleScope,
         showInvisibleScope,
-        showApprovedStatus,
-        showRejectedStatus,
       };
       window.localStorage.setItem(EXPORT_TOGGLES_STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore localStorage errors
     }
-  }, [showVisibleScope, showInvisibleScope, showApprovedStatus, showRejectedStatus]);
+  }, [showVisibleScope, showInvisibleScope]);
 
   const visibleUsersCount = useMemo(
     () => users.filter((u) => u.visibleToViewers).length,
@@ -161,30 +166,14 @@ export default function ExportPage() {
     return users.filter((u) => !u.visibleToViewers);
   }, [currentUser?.role, users, effectiveVisibleScope, effectiveInvisibleScope]);
 
-  // Effective status: both OFF -> default to aprobado; otherwise match active status toggle(s)
-  const effectiveApprovedStatus =
-    !showApprovedStatus && !showRejectedStatus ? true : showApprovedStatus;
-  const effectiveRejectedStatus =
-    !showApprovedStatus && !showRejectedStatus ? false : showRejectedStatus;
-
-  const approvedUsersCount = useMemo(
-    () => baseUsers.filter((u) => u.status === 'aprobado').length,
-    [baseUsers]
-  );
-
-  const rejectedUsersCount = useMemo(
-    () => baseUsers.filter((u) => u.status === 'rechazado').length,
-    [baseUsers]
-  );
-
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return baseUsers
       .filter((u) => {
-        const matchesStatus =
-          (effectiveApprovedStatus && u.status === 'aprobado') ||
-          (effectiveRejectedStatus && u.status === 'rechazado');
-        if (!matchesStatus) return false;
+        const matchesBatch =
+          batchFilter === 'all' ||
+          (batchFilter === 'unassigned' ? !u.batchId : u.batchId === batchFilter);
+        if (!matchesBatch) return false;
 
         if (!q) return true;
         const uid = getUserUID(u).toLowerCase();
@@ -203,7 +192,7 @@ export default function ExportPage() {
         const numB = parseInt(b.idNumber.replace(/[^0-9]/g, '') || '0', 10);
         return numA - numB;
       });
-  }, [baseUsers, searchQuery, effectiveApprovedStatus, effectiveRejectedStatus]);
+  }, [baseUsers, searchQuery, batchFilter]);
 
   const derivedAdminScope: 'all' | 'visible' =
     effectiveVisibleScope && !effectiveInvisibleScope ? 'visible' : 'all';
@@ -288,17 +277,14 @@ export default function ExportPage() {
           isAdmin={currentUser.role === 'admin'}
           visibleUsersCount={visibleUsersCount}
           invisibleUsersCount={invisibleUsersCount}
-          approvedUsersCount={approvedUsersCount}
-          rejectedUsersCount={rejectedUsersCount}
+          batches={batches}
+          batchFilter={batchFilter}
+          onBatchFilterChange={setBatchFilter}
           showVisibleScope={showVisibleScope}
           showInvisibleScope={showInvisibleScope}
-          showApprovedStatus={showApprovedStatus}
-          showRejectedStatus={showRejectedStatus}
           isExportingExcel={isExportingExcel}
           onToggleVisibleScope={() => setShowVisibleScope((prev) => !prev)}
           onToggleInvisibleScope={() => setShowInvisibleScope((prev) => !prev)}
-          onToggleApprovedStatus={() => setShowApprovedStatus((prev) => !prev)}
-          onToggleRejectedStatus={() => setShowRejectedStatus((prev) => !prev)}
           onNavigateToPrint={handleNavigateToPrint}
           onExportCSV={handleExportCSV}
           onExportExcel={handleExportExcel}

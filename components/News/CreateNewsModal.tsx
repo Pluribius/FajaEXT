@@ -207,15 +207,20 @@ export const CreateNewsModal: React.FC<CreateNewsModalProps> = ({
                             <span className="font-semibold text-slate-700">Mostrar autor</span>
                         </label>
 
-                        <label className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
+                        <label
+                            aria-disabled="true"
+                            className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-100 border border-slate-200 opacity-50 cursor-not-allowed select-none"
+                            title="Envío de correo deshabilitado temporalmente"
+                        >
                             <input
                                 type="checkbox"
-                                checked={sendEmail}
-                                onChange={(e) => setSendEmail(e.target.checked)}
-                                className="rounded text-indigo-600 w-4 h-4"
+                                disabled
+                                checked={false}
+                                onChange={() => setSendEmail(false)}
+                                className="rounded text-slate-400 w-4 h-4 cursor-not-allowed"
                             />
-                            <Mail className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                            <span className="font-semibold text-slate-700">Enviar correo al alcance</span>
+                            <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span className="font-semibold text-slate-500">Enviar correo al alcance (Deshabilitado)</span>
                         </label>
                     </div>
 

@@ -24,8 +24,9 @@ import {
     ChevronRight,
     ChevronsRight,
     RotateCw,
+    CreditCard,
 } from 'lucide-react';
-import { AppUser, UserRole, VerificationStatus, formatIdNumber } from '@/lib/types';
+import { AppUser, PaymentBatch, UserRole, VerificationStatus, formatIdNumber } from '@/lib/types';
 import { DocumentImage } from '@/lib/DocumentImage';
 
 type SortOption =
@@ -88,6 +89,10 @@ interface UserManagementTabProps {
     bulkToggleViewerVisibility: (ids: string[], visible: boolean) => void;
     forceReloadUserPictures?: (ids: string[]) => void;
     onSelectUserForReview: (user: AppUser) => void;
+    batches?: PaymentBatch[];
+    onSelectionChange?: (ids: string[]) => void;
+    onAssignBatch?: (ids: string[], batchId: string) => Promise<void>;
+    onRemoveBatch?: (ids: string[]) => Promise<void>;
 }
 
 export const UserManagementTab: React.FC<UserManagementTabProps> = ({
@@ -100,6 +105,10 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
     bulkToggleViewerVisibility,
     forceReloadUserPictures,
     onSelectUserForReview,
+    batches = [],
+    onSelectionChange,
+    onAssignBatch,
+    onRemoveBatch,
 }) => {
     const [hasHydrated, setHasHydrated] = useState(false);
     const isFirstFilterRender = useRef(true);
@@ -107,11 +116,20 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
     const [searchQuery, setSearchQuery] = useState('');
     const [roleFilter, setRoleFilter] = useState<UserRole[]>([]);
     const [statusFilter, setStatusFilter] = useState<string>('todos');
+    const [batchFilter, setBatchFilter] = useState<string>('todos');
     const [sortBy, setSortBy] = useState<SortOption>('name-asc');
 
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState<number>(25);
     const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+    const [toolbarBatchId, setToolbarBatchId] = useState<string>('');
+    const [openBatchMenuUserId, setOpenBatchMenuUserId] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (onSelectionChange) {
+            onSelectionChange(selectedUserIds);
+        }
+    }, [selectedUserIds, onSelectionChange]);
 
     // Hydrate saved filter/view preferences on mount
     useEffect(() => {
@@ -187,8 +205,11 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
 
             const matchesRole = roleFilter.length === 0 || roleFilter.includes(u.role);
             const matchesStatus = statusFilter === 'todos' || u.status === statusFilter;
+            const matchesBatch =
+                batchFilter === 'todos' ||
+                (batchFilter === 'unassigned' ? !u.batchId : u.batchId === batchFilter);
 
-            return matchesSearch && matchesRole && matchesStatus;
+            return matchesSearch && matchesRole && matchesStatus && matchesBatch;
         });
 
         return filtered.sort((a, b) => {
@@ -352,29 +373,56 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
 
     return (
         <div className="bg-white rounded-xl border border-slate-900 shadow-sm overflow-hidden text-slate-900">
-            <div className="p-5 border-b border-slate-200 bg-slate-50/60 space-y-4">
-                <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-                    <div className="relative flex-1 max-w-xl">
-                        <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
+            <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/60 space-y-3">
+                {/* Row 1: Prominent Search Bar (min-w-340px on desktop) + Role Pills */}
+                <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                    <div className="relative w-full lg:min-w-[340px] lg:flex-1">
+                        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                         <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Buscar por teléfono, cédula o correo..."
-                            className="w-full pl-10 pr-9 py-2 bg-white border border-slate-900 rounded-lg text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-sm"
+                            placeholder="Buscar por nombre, teléfono, cédula o correo..."
+                            className="w-full min-h-[42px] pl-10 pr-9 py-2 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
                         />
                         {searchQuery && (
                             <button
                                 type="button"
                                 onClick={() => setSearchQuery('')}
-                                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 p-0.5 rounded"
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded"
                             >
                                 <X className="w-4 h-4" />
                             </button>
                         )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider hidden sm:inline">Rol:</span>
+                        <div className="flex flex-wrap items-center gap-1 bg-white border border-slate-300 rounded-lg p-1 shadow-xs">
+                            {ROLE_OPTIONS.map((role) => {
+                                const active =
+                                    roleFilter.includes(role.value) ||
+                                    (role.value === 'client' && roleFilter.length === 0);
+                                return (
+                                    <button
+                                        key={role.value}
+                                        type="button"
+                                        onClick={() => handleToggleRole(role.value)}
+                                        className={`min-h-[34px] px-3 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${active
+                                            ? 'bg-indigo-600 text-white shadow-2xs'
+                                            : 'text-slate-700 hover:bg-slate-100'
+                                            }`}
+                                    >
+                                        {role.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Row 2: Uniform Filter Dropdowns & Batch Controls */}
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
                         <div className="flex items-center gap-1.5">
                             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider hidden sm:inline">Estado:</span>
                             <select
@@ -407,27 +455,20 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
                         </div>
 
                         <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider hidden sm:inline">Rol:</span>
-                            <div className="flex flex-wrap items-center gap-1 bg-white border border-slate-900 rounded-lg p-1 shadow-sm">
-                                {ROLE_OPTIONS.map((role) => {
-                                    const active =
-                                        roleFilter.includes(role.value) ||
-                                        (role.value === 'client' && roleFilter.length === 0);
-                                    return (
-                                        <button
-                                            key={role.value}
-                                            type="button"
-                                            onClick={() => handleToggleRole(role.value)}
-                                            className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${active
-                                                ? 'bg-indigo-600 text-white shadow-2xs'
-                                                : 'text-slate-700 hover:bg-slate-100'
-                                                }`}
-                                        >
-                                            {role.label}
-                                        </button>
-                                    );
-                                })}
-                            </div>
+                            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider hidden sm:inline">Lote:</span>
+                            <select
+                                value={batchFilter}
+                                onChange={(e) => setBatchFilter(e.target.value)}
+                                className="min-h-[40px] md:min-h-[34px] px-3 py-1.5 bg-white border border-slate-900 rounded-lg text-xs font-semibold text-slate-800 shadow-sm"
+                            >
+                                <option value="todos">Todos los Lotes</option>
+                                <option value="unassigned">Sin Lote</option>
+                                {batches.map((b) => (
+                                    <option key={b.id} value={b.id}>
+                                        {b.name}
+                                    </option>
+                                ))}
+                            </select>
                         </div>
 
                         <div className="flex items-center gap-1.5">
@@ -444,8 +485,47 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
                                 <option value={9999}>Todos ({totalUsers})</option>
                             </select>
                         </div>
+
+                        {/* Batch Assignment & Removal Controls in Table Toolbar */}
+                        {(onAssignBatch || onRemoveBatch) && (
+                            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto pt-1 sm:pt-0">
+                                <select
+                                    value={toolbarBatchId}
+                                    onChange={(e) => setToolbarBatchId(e.target.value)}
+                                    className="min-h-[40px] md:min-h-[34px] px-3 py-1.5 bg-white border border-slate-900 rounded-lg text-xs font-semibold text-slate-800 shadow-sm"
+                                >
+                                    <option value="">Seleccionar lote...</option>
+                                    {batches.filter((b) => b.status === 'open').map((b) => (
+                                        <option key={b.id} value={b.id}>
+                                            {b.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                {onAssignBatch && (
+                                    <button
+                                        type="button"
+                                        disabled={!toolbarBatchId || selectedUserIds.length === 0}
+                                        onClick={() => onAssignBatch(selectedUserIds, toolbarBatchId)}
+                                        className="min-h-[40px] md:min-h-[34px] px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer tabular-nums"
+                                    >
+                                        <CreditCard className="w-3.5 h-3.5" />
+                                        <span>Asignar Lote ({selectedUserIds.length})</span>
+                                    </button>
+                                )}
+                                {onRemoveBatch && (
+                                    <button
+                                        type="button"
+                                        disabled={selectedUserIds.length === 0}
+                                        onClick={() => onRemoveBatch(selectedUserIds)}
+                                        className="min-h-[40px] md:min-h-[34px] px-3 py-1.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                        <span>Quitar Lote</span>
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
-                </div>
 
                 <div className="flex flex-wrap items-center justify-between text-xs text-slate-500 pt-1 gap-2">
                     <div className="flex items-center gap-2">
@@ -545,7 +625,7 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
                 )}
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr className="bg-slate-900 text-slate-100 font-bold uppercase tracking-wider border-b border-slate-200">
@@ -676,8 +756,57 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
                                                 <span>{user.visibleToViewers ? 'En Lista' : 'Oculto'}</span>
                                             </button>
                                         </td>
-                                        <td className="py-3.5 px-4 text-right">
+                                        <td className="py-3.5 px-4 text-right relative">
                                             <div className="flex items-center justify-end gap-1.5">
+                                                {(onAssignBatch || onRemoveBatch) && (
+                                                    <div className="relative">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setOpenBatchMenuUserId((prev) => (prev === user.id ? null : user.id))
+                                                            }
+                                                            className="p-1.5 rounded hover:bg-indigo-100 text-indigo-700 cursor-pointer"
+                                                            title="Asignar o quitar lote de pago"
+                                                        >
+                                                            <CreditCard className="w-4 h-4" />
+                                                        </button>
+                                                        {openBatchMenuUserId === user.id && (
+                                                            <div className="absolute right-0 mt-1 w-52 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-2 text-left space-y-1">
+                                                                <div className="text-[10px] font-bold uppercase text-slate-400 px-2 py-1">
+                                                                    Lote: {batches.find((b) => b.id === user.batchId)?.name || 'Sin lote'}
+                                                                </div>
+                                                                {onAssignBatch &&
+                                                                    batches
+                                                                        .filter((b) => b.status === 'open')
+                                                                        .map((b) => (
+                                                                            <button
+                                                                                key={b.id}
+                                                                                type="button"
+                                                                                onClick={() => {
+                                                                                    onAssignBatch([user.id], b.id);
+                                                                                    setOpenBatchMenuUserId(null);
+                                                                                }}
+                                                                                className="w-full text-left px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer"
+                                                                            >
+                                                                                Asignar a {b.name}
+                                                                            </button>
+                                                                        ))}
+                                                                {onRemoveBatch && user.batchId && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            onRemoveBatch([user.id]);
+                                                                            setOpenBatchMenuUserId(null);
+                                                                        }}
+                                                                        className="w-full text-left px-2 py-1.5 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+                                                                    >
+                                                                        Quitar lote actual
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
                                                 {forceReloadUserPictures && (
                                                     <button
                                                         type="button"
@@ -720,6 +849,123 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
                         )}
                     </tbody>
                 </table>
+            </div>
+
+            {/* Mobile Stacked User Cards (< 768px) */}
+            <div className="md:hidden divide-y divide-slate-200">
+                {paginatedUsers.length === 0 ? (
+                    <div className="py-10 px-4 text-center text-xs text-slate-500">
+                        No se encontraron usuarios coincidentes
+                    </div>
+                ) : (
+                    paginatedUsers.map((user) => {
+                        const isSelected = selectedUserIds.includes(user.id);
+                        const batchName = batches.find((b) => b.id === user.batchId)?.name || 'Sin lote';
+                        return (
+                            <div key={user.id} className={`p-3.5 space-y-3 ${isSelected ? 'bg-amber-50/70' : 'bg-white'}`}>
+                                <div className="flex items-start gap-2.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleToggleUserSelection(user.id)}
+                                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-500"
+                                    >
+                                        {isSelected ? (
+                                            <CheckSquare className="w-5 h-5 text-[#d9251d]" />
+                                        ) : (
+                                            <Square className="w-5 h-5 text-slate-400" />
+                                        )}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => onSelectUserForReview(user)}
+                                        className="w-14 h-10 rounded-lg overflow-hidden border border-slate-300 bg-slate-100 shrink-0"
+                                    >
+                                        <DocumentImage src={user.idPhotoUrl} alt={user.fullName} objectFit="cover" showLoadingSpinner={false} />
+                                    </button>
+                                    <div className="min-w-0 flex-1">
+                                        <div className="font-bold text-slate-900 text-sm truncate">{user.fullName}</div>
+                                        <div className="text-xs text-slate-500 break-all">{user.email}</div>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                                    <div>
+                                        <span className="text-[10px] font-bold uppercase text-slate-400 block">Cédula Oficial</span>
+                                        <span className="font-mono font-bold text-slate-800 tabular-nums">{formatIdNumber(user)}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-[10px] font-bold uppercase text-slate-400 block">Teléfono</span>
+                                        <span className="font-mono text-slate-700 tabular-nums">{user.phone || 'No registrado'}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-[10px] font-bold uppercase text-slate-400 block">Rol</span>
+                                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-indigo-50 text-indigo-800 border border-indigo-200 inline-block">
+                                            {user.role}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span className="text-[10px] font-bold uppercase text-slate-400 block">Estado Cédula</span>
+                                        {renderStatusBadge(user.status)}
+                                    </div>
+                                    <div>
+                                        <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Visible para Visores</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleViewerVisibility(user.id)}
+                                            className={`min-h-[36px] px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 ${
+                                                user.visibleToViewers ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700'
+                                            }`}
+                                        >
+                                            {user.visibleToViewers ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                                            <span>{user.visibleToViewers ? 'En Lista' : 'Oculto'}</span>
+                                        </button>
+                                    </div>
+                                    <div>
+                                        <span className="text-[10px] font-bold uppercase text-slate-400 block">Lote</span>
+                                        <span className="text-xs font-semibold text-slate-700">{batchName}</span>
+                                    </div>
+                                </div>
+
+                                <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                                    {(onAssignBatch || onRemoveBatch) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setOpenBatchMenuUserId((prev) => (prev === user.id ? null : user.id))}
+                                            className="min-h-[40px] px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold inline-flex items-center gap-1.5"
+                                        >
+                                            <CreditCard className="w-4 h-4" />
+                                            <span>Lote</span>
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => onSelectUserForReview(user)}
+                                        className="min-w-[40px] min-h-[40px] p-2 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center"
+                                        title="Revisar Cédula"
+                                    >
+                                        <FileCheck className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditingUser(user)}
+                                        className="min-w-[40px] min-h-[40px] p-2 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center"
+                                        title="Editar"
+                                    >
+                                        <Edit className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleOpenDeleteModal([user.id])}
+                                        className="min-w-[40px] min-h-[40px] p-2 rounded-lg bg-red-50 text-red-600 flex items-center justify-center"
+                                        title="Eliminar Usuario"
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
             </div>
 
             {itemsPerPage < 9999 && totalPages > 1 && (

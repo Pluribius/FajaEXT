@@ -109,7 +109,7 @@ export const IndustrialHero = () => {
           {/* Descriptive Subtitle - Cleanly presented once the user scrolls */}
           <p className="text-slate-200 text-sm sm:text-base md:text-lg font-light leading-relaxed max-w-3xl mx-auto">
             Plataforma voluntaria de compilación y validación de expedientes laborales de ex-trabajadores
-            de la <strong className="text-white font-semibold">Faja Petrolífera del Orinoco</strong> (1990–2010 / Proyecto Hamaca),
+            de la <strong className="text-white font-semibold">Faja Petrolífera del Orinoco</strong>,
             canalizando de forma unificada la información hacia <strong className="text-white font-semibold">PDVSA</strong> para el reconocimiento de beneficios pendientes con las operadoras internacionales.
           </p>
 

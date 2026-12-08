@@ -9,26 +9,23 @@ import {
     Printer,
     Eye,
     EyeOff,
-    CheckCircle2,
-    XCircle,
+    CreditCard,
 } from 'lucide-react';
+import { PaymentBatch } from '@/lib/types';
 import { ReportLayout } from '@/components/listing/types';
 
 interface ExportToolbarProps {
     isAdmin: boolean;
     visibleUsersCount: number;
     invisibleUsersCount: number;
-    approvedUsersCount: number;
-    rejectedUsersCount: number;
+    batches: PaymentBatch[];
+    batchFilter: string;
+    onBatchFilterChange: (value: string) => void;
     showVisibleScope: boolean;
     showInvisibleScope: boolean;
-    showApprovedStatus: boolean;
-    showRejectedStatus: boolean;
     isExportingExcel: boolean;
     onToggleVisibleScope: () => void;
     onToggleInvisibleScope: () => void;
-    onToggleApprovedStatus: () => void;
-    onToggleRejectedStatus: () => void;
     onNavigateToPrint: (layoutOverride?: ReportLayout) => void;
     onExportCSV: () => void;
     onExportExcel: () => void;
@@ -38,17 +35,14 @@ export const ExportToolbar: React.FC<ExportToolbarProps> = ({
     isAdmin,
     visibleUsersCount,
     invisibleUsersCount,
-    approvedUsersCount,
-    rejectedUsersCount,
+    batches,
+    batchFilter,
+    onBatchFilterChange,
     showVisibleScope,
     showInvisibleScope,
-    showApprovedStatus,
-    showRejectedStatus,
     isExportingExcel,
     onToggleVisibleScope,
     onToggleInvisibleScope,
-    onToggleApprovedStatus,
-    onToggleRejectedStatus,
     onNavigateToPrint,
     onExportCSV,
     onExportExcel,
@@ -89,33 +83,25 @@ export const ExportToolbar: React.FC<ExportToolbarProps> = ({
                         </div>
                     )}
 
-                    {/* Status Toggle: Aprobados (default ON) & Rechazados (default OFF) */}
-                    <div className="flex items-center gap-1.5 bg-[#152538] p-1 rounded-xl border border-slate-700/50 overflow-x-auto">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2.5 shrink-0">
-                            Estado
+                    {/* Batch Filter Dropdown (replaces ESTADO pills) */}
+                    <div className="flex items-center gap-2 bg-[#152538] px-3 py-1 rounded-xl border border-slate-700/50">
+                        <CreditCard className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0">
+                            Lote
                         </span>
-                        <button
-                            type="button"
-                            onClick={onToggleApprovedStatus}
-                            className={`min-h-[40px] md:min-h-[34px] md:h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums shrink-0 ${showApprovedStatus
-                                ? 'bg-blue-600 text-white shadow-sm'
-                                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-                                }`}
+                        <select
+                            value={batchFilter}
+                            onChange={(e) => onBatchFilterChange(e.target.value)}
+                            className="min-h-[34px] bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
                         >
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                            <span>Aprobados ({approvedUsersCount})</span>
-                        </button>
-                        <button
-                            type="button"
-                            onClick={onToggleRejectedStatus}
-                            className={`min-h-[40px] md:min-h-[34px] md:h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums shrink-0 ${showRejectedStatus
-                                ? 'bg-blue-600 text-white shadow-sm'
-                                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
-                                }`}
-                        >
-                            <XCircle className="w-3.5 h-3.5 text-red-300 shrink-0" />
-                            <span>Rechazados ({rejectedUsersCount})</span>
-                        </button>
+                            <option value="all" className="bg-[#0e1b29] text-white">Todos los Lotes</option>
+                            <option value="unassigned" className="bg-[#0e1b29] text-white">Sin Lote Asignado</option>
+                            {batches.map((b) => (
+                                <option key={b.id} value={b.id} className="bg-[#0e1b29] text-white">
+                                    {b.name} ({b.status === 'open' ? 'Abierto' : 'Cerrado'})
+                                </option>
+                            ))}
+                        </select>
                     </div>
                 </div>
 

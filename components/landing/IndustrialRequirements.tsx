@@ -18,8 +18,8 @@ export const IndustrialProjects = () => {
 
   const operationalCards = [
     {
-      title: 'Validación de Cédulas y Nóminas',
-      desc: 'Cruce sistemático de nóminas históricas de subcontratistas y consorcios operacionales con la base de datos nacional.',
+      title: 'Recepcion de Datos Personales',
+      desc: 'Nuestro equipo se asegurara de procesar los datos personales de cada usuario, asegurando la integridad y seguridad de la información y garantizando que lleguen de manera ordenada a los entes de pago.',
     },
     {
       title: 'Consorcio Petrolero Hamaca',

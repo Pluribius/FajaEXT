@@ -22,6 +22,8 @@ import { useApp } from '@/components/auth/AppContext';
 import { AdminMetrics } from '@/components/admin/AdminMetrics';
 import { PaymentBatchesPanel } from '@/components/admin/PaymentBatchesPanel';
 import { AdminActivityGraph } from '@/components/admin/AdminActivityGraph';
+import { IncomeGraph } from '@/components/admin/IncomeGraph';
+import { WorkProofGraph } from '@/components/admin/WorkProofGraph';
 import { SummaryPieCard } from '@/components/admin/SummaryPieCard';
 
 export default function AdminDashboardPage() {
@@ -75,10 +77,10 @@ export default function AdminDashboardPage() {
     <div className="w-full bg-slate-200 min-h-screen text-slate-100 flex flex-col">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex-1 w-full space-y-8">
 
-        {/* Global Key Metrics */}
-        <div>
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3 flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-emerald-400" />
+        {/* Global Key Metrics (Omitted on mobile phone screens < 768px) */}
+        <div className="hidden md:block">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-900 mb-3 flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-emerald-600" />
             <span>Estadisticas</span>
           </h2>
           <AdminMetrics
@@ -97,18 +99,26 @@ export default function AdminDashboardPage() {
           />
         </div>
 
-        {/* Payment Batches Management */}
-        <PaymentBatchesPanel
-          users={users}
-          onAssignUserBatch={(userId, batchId) => updateUser(userId, { batchId })}
-        />
-        {/* Line Graph (Left 2 cols) + Condensed Pie Summary (Right 1 col) */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-          <div className="lg:col-span-2">
+        {/* Upper Band: Payment Batches + Income Graph */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6 items-stretch">
+          <div className="xl:col-span-8 min-w-0">
+            <PaymentBatchesPanel
+              users={users}
+              onAssignUserBatch={(userId, batchId) => updateUser(userId, { batchId })}
+            />
+          </div>
+          <div className="xl:col-span-4 min-w-0">
+            <IncomeGraph />
+          </div>
+        </div>
+
+        {/* Lower Band: Activity Graph + Status Graph + Work Proof Graph */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6 items-stretch">
+          <div className="xl:col-span-5 min-w-0">
             <AdminActivityGraph />
           </div>
 
-          <div className="lg:col-span-1">
+          <div className="xl:col-span-4 min-w-0">
             <SummaryPieCard
               totalUsers={totalUsers}
               approvedUsers={approvedUsers}
@@ -118,6 +128,10 @@ export default function AdminDashboardPage() {
               foreignCount={foreignCount}
               viewerAllowedUsers={viewerAllowedUsers}
             />
+          </div>
+
+          <div className="xl:col-span-3 min-w-0">
+            <WorkProofGraph users={users} />
           </div>
         </div>
       </div>

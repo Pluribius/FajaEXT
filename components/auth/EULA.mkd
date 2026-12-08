@@ -1,0 +1,78 @@
+**ACUERDO DE LICENCIA DE USUARIO FINAL (EULA) Y TÉRMINOS DE SERVICIO**
+
+**Plataforma:** fajaext.online
+
+**Última actualización:** 2 de diciembre de 2026
+
+El presente Acuerdo de Licencia de Usuario Final (en adelante, el "Acuerdo") constituye un convenio entre usted (en adelante, el "Usuario") y los operadores de la plataforma web **fajaext.online** (en adelante, la "Plataforma").
+
+Al marcar la casilla de aceptación, registrarse, acceder o utilizar los servicios ofrecidos en **fajaext.online**, el Usuario declara haber leído, comprendido y aceptado íntegramente los términos y condiciones aquí estipulados. Si no está de acuerdo con la totalidad de este Acuerdo, deberá abstenerse de registrarse y utilizar la Plataforma.
+
+---
+
+### 1. Objeto del Servicio y Naturaleza de la Plataforma
+
+1.1. **fajaext.online** es una plataforma digital privada diseñada para brindar asistencia tecnológica, gestión administrativa y procesamiento de datos vinculados al trámite de solicitud y gestión de los beneficios derivados del "Acta Convenio" relacionados con las Asociaciones Estratégicas en la República Bolivariana de Venezuela.
+
+1.2. **Independencia Institucional:** El Usuario reconoce y acepta expresamente que **fajaext.online** opera como un intermediario tecnológico independiente y **no es un portal oficial** del Estado venezolano, ni pertenece, está afiliado o representa a ningún ministerio, organismo público, empresa mixta o entidad gubernamental de la República Bolivariana de Venezuela.
+
+### 2. Licencia de Uso
+
+2.1. Sujeto al cumplimiento estricto de este Acuerdo y al pago de las tarifas correspondientes, la Plataforma otorga al Usuario una licencia personal, limitada, no exclusiva, intransferible y revocable para acceder y utilizar las herramientas digitales de **fajaext.online** únicamente con el fin de gestionar su trámite personal.
+
+2.2. Queda estrictamente prohibido reproducir, distribuir, modificar, realizar ingeniería inversa, explotar comercialmente o utilizar la Plataforma para gestionar trámites de terceros sin autorización previa y por escrito de los administradores de **fajaext.online**.
+
+### 3. Condiciones Económicas y Tarifa de Procesamiento
+
+3.1. **Costo del Servicio:** El uso de las herramientas de gestión y procesamiento administrativo de la Plataforma conlleva un cargo único de **treinta dólares de los Estados Unidos de América (USD $30,00)** (o su equivalente calculado según las pasarelas de pago habilitadas al momento de la transacción) por concepto de gastos administrativos, soporte técnico y conformación de expedientes (*dossiers*) para fines estrictamente administrativos.
+
+3.2. **Naturaleza de la Tarifa:** El Usuario comprende y acepta que el monto de USD $30,00 remunera exclusivamente el servicio privado de gestión, estructuración documental y procesamiento tecnológico prestado por **fajaext.online**, y no constituye un arancel público, tasa estatal ni garantiza la aprobación definitiva del beneficio por parte del organismo gubernamental competente.
+
+3.3. **Política de Pagos y Reembolsos:** El pago deberá realizarse de forma íntegra a través de los métodos autorizados en la Plataforma antes de finalizar el procesamiento de la solicitud. Una vez iniciado el procesamiento administrativo y técnico de los datos del Usuario, el pago no será reembolsable, salvo en casos de falla técnica comprobable imputable exclusivamente a la Plataforma que impida la ejecución del servicio.
+
+### 4. Obligaciones y Declaraciones del Usuario
+
+Al registrarse y utilizar **fajaext.online**, el Usuario declara bajo fe de juramento y se compromete a:
+
+* Ser mayor de edad y poseer plena capacidad legal para contratar conforme a las leyes de la República Bolivariana de Venezuela.
+* Proporcionar información veraz, exacta, actual y completa durante el proceso de registro y carga de recaudos.
+* No utilizar la Plataforma para actividades ilícitas, fraudulentas o que vulneren derechos de terceros o normativas vigentes.
+* Mantener la confidencialidad de sus credenciales de acceso, asumiendo plena responsabilidad por cualquier actividad realizada desde su cuenta.
+* No poseer ningún reclamo administrativo, demanda o litigio judicial, ya sea pendiente o concluido, en contra de las entidades, operadoras o instituciones vinculadas con las Asociaciones Estratégicas en la República Bolivariana de Venezuela.
+* No poseer antecedentes, imputaciones, procesos o cargos penales vigentes o pendientes en contra del patrimonio público o del Estado venezolano, incluyendo, sin limitación, delitos vinculados al hurto, sustracción o apropiación indebida de bienes y propiedad del Estado.
+
+### 5. Privacidad y Protección de Datos Personales
+
+5.1. Para la prestación del servicio, la Plataforma recopilará datos personales, de identificación y bancarios del Usuario.
+
+5.2. **fajaext.online** se compromete a tratar dicha información bajo estrictas medidas de seguridad técnica y administrativa, utilizándola únicamente para el procesamiento del trámite solicitado por el Usuario y el cumplimiento de obligaciones legales aplicables. El Usuario autoriza expresamente el tratamiento de sus datos para los fines aquí descritos.
+
+### 6. Limitación de Responsabilidad
+
+6.1. **fajaext.online** garantiza la diligencia técnica en el procesamiento y transmisión de la información suministrada; sin embargo, no asume responsabilidad alguna por:
+
+* La denegación, retraso, suspensión o modificación de los beneficios por parte de las autoridades, Asociaciones Estratégicas o sistemas gubernamentales de Venezuela.
+* Errores, omisiones o falsedades en los datos o declaraciones suministradas directamente por el Usuario.
+* Interrupciones del servicio derivadas de fallas en los sistemas estatales, proveedores de internet, cortes eléctricos o causas de fuerza mayor.
+
+6.2. En cualquier caso, la responsabilidad máxima de **fajaext.online** frente al Usuario estará limitada al monto efectivamente abonado por este último por concepto de tarifa de procesamiento (USD $30,00).
+
+### 7. Propiedad Intelectual
+
+Todos los derechos de propiedad intelectual sobre el software, diseño, logotipos, textos, interfaces y código fuente de **fajaext.online** son propiedad exclusiva de sus titulares y están protegidos por las leyes nacionales e internacionales sobre derechos de autor y propiedad industrial.
+
+### 8. Modificaciones y Terminación
+
+8.1. La Plataforma se reserva el derecho de modificar los términos de este Acuerdo en cualquier momento. Las modificaciones entrarán en vigor desde su publicación en **fajaext.online**.
+
+8.2. El incumplimiento de cualquiera de las cláusulas aquí establecidas, así como la falsedad en cualquiera de las declaraciones realizadas en la Sección 4, facultará a **fajaext.online** para suspender o cancelar de inmediato el acceso del Usuario, sin derecho a reembolso ni indemnización alguna.
+
+### 9. Legislación Aplicable y Resolución de Controversias
+
+El presente Acuerdo se regirá e interpretará de conformidad con las leyes de la República Bolivariana de Venezuela. Cualquier controversia derivada de la interpretación, ejecución o validez de este acuerdo será sometida a la jurisdicción de los tribunales competentes de la ciudad de Caracas, Venezuela, renunciando las partes a cualquier otro fuero que pudiera corresponderles.
+
+---
+
+**DECLARACIÓN DE ACEPTACIÓN:**
+
+*Al hacer clic en "Acepto" o continuar con el registro en **fajaext.online**, confirmo que he leído este Acuerdo, declaro cumplir con todos los requisitos y condiciones exigidos, entiendo que se trata de un servicio privado independiente con un costo de procesamiento de USD $30,00, y acepto quedar vinculado por sus términos.*

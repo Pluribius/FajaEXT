@@ -68,7 +68,6 @@ export const ExportUsersTable: React.FC<ExportUsersTableProps> = ({
                             <th className="py-3 px-4">Correo Electrónico</th>
                             <th className="py-3 px-4">Teléfono</th>
                             <th className="py-3 px-4">Fecha Verificación</th>
-                            <th className="py-3 px-4">Estatus</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
@@ -112,19 +111,6 @@ export const ExportUsersTable: React.FC<ExportUsersTableProps> = ({
                                     <td className="py-3.5 px-4 text-slate-600">{user.email}</td>
                                     <td className="py-3.5 px-4 text-slate-500 font-mono tabular-nums whitespace-nowrap">
                                         {user.verifiedAt || user.createdAt}
-                                    </td>
-                                    <td className="py-3.5 px-4">
-                                        {isEnabled ? (
-                                            <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                                <span>aprobado</span>
-                                            </span>
-                                        ) : (
-                                            <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200 whitespace-nowrap">
-                                                <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />
-                                                <span>denied</span>
-                                            </span>
-                                        )}
                                     </td>
                                 </tr>
                             );

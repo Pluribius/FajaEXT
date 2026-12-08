@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
-import { LogOut, LayoutDashboard, Home } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { LogOut, LayoutDashboard, Home, Sun, Moon } from 'lucide-react';
+import { useTheme } from 'next-themes';
 import { AppUser } from '@/lib/types';
 import { useRouter, usePathname } from 'next/navigation';
 import {
@@ -25,13 +26,33 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
     const router = useRouter();
     const pathname = usePathname();
     const onLanding = isLandingRoute(pathname);
+    const { resolvedTheme, setTheme } = useTheme();
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
     const handlePortalToggle = () => {
         router.push(onLanding ? getRoleHomeRoute(currentUser?.role) : '/home');
     };
 
     return (
-        <div className="hidden sm:flex items-center gap-3 min-h-[44px]">
+        <div className="hidden sm:flex items-center gap-2.5 min-h-[44px]">
+            {/* Light / Dark Mode Toggle */}
+            {/*<button
+                type="button"
+                onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+                aria-label="Cambiar tema claro/oscuro"
+                title={mounted && resolvedTheme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                className="min-w-[40px] min-h-[40px] p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex items-center justify-center cursor-pointer"
+            >
+                {mounted && resolvedTheme === 'dark' ? (
+                    <Sun className="w-4 h-4 text-amber-400" />
+                ) : (
+                    <Moon className="w-4 h-4 text-slate-700" />
+                )}
+            </button>*/}
             {currentUser ? (
                 <div className="flex items-center gap-3">
                     <button

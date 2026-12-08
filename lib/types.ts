@@ -210,10 +210,14 @@ export interface SupportTicket {
 }
 
 export interface PaymentBatch {
-  id: string;
+  id: string; // UUID internal uid
   name: string;
   status: 'open' | 'closed';
+  maxUsers?: number | null;
+  autoCloseAt?: string | null;
+  ruleCombiner?: 'AND' | 'OR';
   createdAt: string;
+  closedAt?: string | null;
 }
 
 export type NewsScope = 'anonymous' | 'users' | 'viewers' | 'admins';

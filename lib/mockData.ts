@@ -1,6 +1,6 @@
 import { AppUser, SupportTicket, NewsPost } from './types';
 
-export const INITIAL_USERS: AppUser[] = [
+export const INITIAL_USERS: AppUser[] = [/* 
   {
     id: 'usr-admin-1',
     fullName: 'Ing. Carlos Valbuena',
@@ -83,10 +83,10 @@ export const INITIAL_USERS: AppUser[] = [
     createdAt: '2026-03-05',
     verifiedAt: '2026-03-06',
     notes: 'Verificada. Acceso a visores no concedido por política interna.'
-  }
+  }*/
 ];
 
-export const INITIAL_NEWS: NewsPost[] = [
+export const INITIAL_NEWS: NewsPost[] = [ /*
   {
     id: 'news-1',
     title: 'Modernización en Planta de Mejoramiento y Craqueo Catalítico',
@@ -119,10 +119,10 @@ export const INITIAL_NEWS: NewsPost[] = [
     imageUrl: '/images/Faja-petrolífera-del-Orinoco-1100x572.jpg',
     author: 'Presidencia Corporativa',
     important: false
-  }
+}*/
 ];
 
-export const INITIAL_TICKETS: SupportTicket[] = [
+export const INITIAL_TICKETS: SupportTicket[] = [/*
   {
     id: 'tkt-101',
     userId: 'usr-client-1',
@@ -162,5 +162,5 @@ export const INITIAL_TICKETS: SupportTicket[] = [
     message: 'Hola, subí mi documento de identidad hace unos días y aún veo el estatus en revisión. ¿Se requiere algún recaudo adicional?',
     status: 'Abierto',
     createdAt: '2026-03-10 16:05'
-  }
+  } */
 ];

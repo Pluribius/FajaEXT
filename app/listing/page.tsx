@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { FileCheck, Users } from 'lucide-react';
+import { CreditCard, FileCheck, Users, X } from 'lucide-react';
 import { useApp } from '@/components/auth/AppContext';
-import { AppUser } from '@/lib/types';
+import { AppUser, PaymentBatch } from '@/lib/types';
 import { UserManagementTab } from '@/components/listing/UserManagementTab';
 import { DocumentReviewTab } from '@/components/listing/DocumentReviewTab';
+import { TransfersTab } from '@/components/listing/TransfersTab';
 import { EditUserModal } from '@/components/listing/EditUserModal';
 import { ReviewDocModal } from '@/components/listing/ReviewDocModal';
 
@@ -27,9 +28,35 @@ export default function ListingPage() {
   } = useApp();
 
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'usuarios' | 'revision'>('usuarios');
+  const [activeTab, setActiveTab] = useState<'usuarios' | 'revision' | 'transferencias'>('usuarios');
   const [editingUser, setEditingUser] = useState<AppUser | null>(null);
   const [reviewingUser, setReviewingUser] = useState<AppUser | null>(null);
+  const [batches, setBatches] = useState<PaymentBatch[]>([]);
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [targetBatchId, setTargetBatchId] = useState<string>('');
+
+  useEffect(() => {
+    fetch('/api/admin/payment-batches', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json && Array.isArray(json.batches)) {
+          setBatches(json.batches);
+          const open = json.batches.find((b: PaymentBatch) => b.status === 'open');
+          if (open) setTargetBatchId(open.id);
+        }
+      })
+      .catch(() => { });
+  }, []);
+
+  const handleAssignBatch = async () => {
+    if (!targetBatchId || selectedUserIds.length === 0) return;
+    await Promise.all(selectedUserIds.map((id) => updateUser(id, { batchId: targetBatchId })));
+  };
+
+  const handleRemoveBatch = async () => {
+    if (selectedUserIds.length === 0) return;
+    await Promise.all(selectedUserIds.map((id) => updateUser(id, { batchId: undefined })));
+  };
 
   useEffect(() => {
     if (!isSupabaseLoading) {
@@ -86,8 +113,8 @@ export default function ListingPage() {
   return (
     <div className="w-full min-h-screen flex flex-col overflow-x-clip bg-slate-200">
       <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 py-4 sm:py-6 flex-1 w-full">
-        {/* Tab Selection */}
-        <div className="w-full bg-[#0e1b29] text-white rounded-xl sm:rounded-2xl p-2 sm:p-2.5 shadow-xl border-b-4 border-violet-600 mb-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        {/* Tab Selection (Equally Distributed) */}
+        <div className="w-full bg-[#0e1b29] text-white rounded-xl sm:rounded-2xl p-2 sm:p-2.5 shadow-xl border-b-4 border-violet-600 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('usuarios')}
@@ -111,6 +138,18 @@ export default function ListingPage() {
             <FileCheck className="w-4 h-4 shrink-0" />
             <span>Revisar Cédulas en Cola ({pendingReviews})</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('transferencias')}
+            className={`min-h-[40px] md:min-h-[36px] py-2 px-4 text-xs sm:text-sm font-bold uppercase tracking-wider rounded-lg transition-all flex items-center justify-center sm:justify-start gap-2 whitespace-nowrap cursor-pointer tabular-nums ${activeTab === 'transferencias'
+              ? 'bg-violet-600 text-white shadow-md'
+              : 'bg-[#152538] text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700/50'
+              }`}
+          >
+            <CreditCard className="w-4 h-4 shrink-0" />
+            <span>Transferencias</span>
+          </button>
         </div>
 
         {/* Tab Content */}
@@ -126,6 +165,13 @@ export default function ListingPage() {
             bulkToggleViewerVisibility={bulkToggleViewerVisibility}
             forceReloadUserPictures={forceReloadUserPictures}
             onSelectUserForReview={setReviewingUser}
+            batches={batches}
+            onAssignBatch={async (ids, batchId) => {
+              await Promise.all(ids.map((id) => updateUser(id, { batchId })));
+            }}
+            onRemoveBatch={async (ids) => {
+              await Promise.all(ids.map((id) => updateUser(id, { batchId: undefined })));
+            }}
           />
         )}
 
@@ -136,6 +182,10 @@ export default function ListingPage() {
             bulkReviewUserStatus={bulkReviewUserStatus}
             forceReloadUserPictures={forceReloadUserPictures}
           />
+        )}
+
+        {activeTab === 'transferencias' && (
+          <TransfersTab users={users} adminId={currentUser.id} />
         )}
       </div>
 

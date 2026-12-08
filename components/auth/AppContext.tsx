@@ -3,7 +3,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { AppUser, SupportTicket, NewsPost, UserRole, VerificationStatus, profileToAppUser, SupabaseProfile } from '@/lib/types';
-import { INITIAL_USERS, INITIAL_NEWS, INITIAL_TICKETS } from '@/lib/mockData';
 import {
   supabase,
   getProfilesFromSupabase,
@@ -108,9 +107,9 @@ const CURRENT_USER_KEY = 'petrolink_current_user_v2';
 const ACTIVE_VIEW_KEY = 'petrolink_active_view_v2';
 
 export const AppProvider = ({ children }: { children: React.ReactNode }) => {
-  const [users, setUsers] = useState<AppUser[]>(INITIAL_USERS);
-  const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS);
-  const [news, setNews] = useState<NewsPost[]>(INITIAL_NEWS);
+  const [users, setUsers] = useState<AppUser[]>([]);
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [news, setNews] = useState<NewsPost[]>([]);
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -155,22 +154,16 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
       if (storedUsers) {
         setUsers(JSON.parse(storedUsers));
-      } else {
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(INITIAL_USERS));
       }
 
       const storedTickets = localStorage.getItem(TICKETS_STORAGE_KEY);
       if (storedTickets) {
         setTickets(JSON.parse(storedTickets));
-      } else {
-        localStorage.setItem(TICKETS_STORAGE_KEY, JSON.stringify(INITIAL_TICKETS));
       }
 
       const storedNews = localStorage.getItem(NEWS_STORAGE_KEY);
       if (storedNews) {
         setNews(JSON.parse(storedNews));
-      } else {
-        localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify(INITIAL_NEWS));
       }
 
       // Restore user session
@@ -899,9 +892,9 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const resetDemoData = () => {
-    saveUsers(INITIAL_USERS);
-    saveTickets(INITIAL_TICKETS);
-    saveNews(INITIAL_NEWS);
+    saveUsers([]);
+    saveTickets([]);
+    saveNews([]);
     saveCurrentUser(null);
   };
 

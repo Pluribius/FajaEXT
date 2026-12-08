@@ -24,15 +24,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" suppressHydrationWarning>
-      <body className={`${inter.variable} antialiased transition-colors duration-250 bg-white text-slate-900`}>
+      <body className={`${inter.variable} antialiased transition-colors duration-250 bg-white dark:bg-[#030a13] text-slate-900 dark:text-slate-100`}>
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
-          enableSystem={false}
+          defaultTheme="system"
+          enableSystem={true}
           disableTransitionOnChange
         >
           <AppProvider>
-            <div className="w-full min-h-screen bg-white text-slate-900 flex flex-col font-sans selection:bg-[#d9251d] selection:text-white">
+            <div className="w-full min-h-screen bg-white dark:bg-[#030a13] text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-[#d9251d] selection:text-white overflow-x-clip">
               <IndustrialHeader />
               <main className="flex-1 flex flex-col">
                 {children}

@@ -122,12 +122,20 @@ export const NewsPublisherTab: React.FC<NewsPublisherTabProps> = ({
             });
             return updated;
         });
+        fetch('/api/news', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids: selectedIds, status: nextStatus }),
+        }).catch(() => {});
     };
 
     const handleBulkDelete = () => {
         if (selectedIds.length === 0) return;
         if (!confirm(`¿Eliminar ${selectedIds.length} comunicado(s) seleccionado(s)?`)) return;
-        selectedIds.forEach((id) => deleteNews(id));
+        selectedIds.forEach((id) => {
+            deleteNews(id);
+            fetch(`/api/news?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+        });
         setSelectedIds([]);
     };
 
