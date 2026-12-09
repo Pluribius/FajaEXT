@@ -153,6 +153,8 @@ export async function upsertProfileInSupabase(user: {
   idNumber: string;
   idType?: boolean;
   idPhotoUrl?: string;
+  workProofUrl?: string;
+  company?: string;
   verificationStatus?: string;
   batchId?: string;
 }): Promise<{ success: boolean; error?: string }> {
@@ -178,11 +180,12 @@ export async function upsertProfileInSupabase(user: {
       phone: user.phone || null,
     });
 
-    // 3. Upsert documents[cite: 1, 4]
-    if (user.idPhotoUrl) {
+    // 3. Upsert documents
+    if (user.idPhotoUrl || user.workProofUrl) {
       await supabase.from('documents').upsert({
         id: user.id,
-        id_document_url: user.idPhotoUrl,
+        ...(user.idPhotoUrl ? { id_document_url: user.idPhotoUrl } : {}),
+        ...(user.workProofUrl ? { work_proof_url: user.workProofUrl } : {}),
       });
     }
 
@@ -198,13 +201,14 @@ export async function upsertProfileInSupabase(user: {
       id: user.id,
       status: dbStatus,
       verified_at: dbStatus === 'approved' ? new Date().toISOString() : null,
+      company: user.company || null,
     });
 
     // 5. Upsert payment_status if batchId[cite: 1, 4]
     if (user.batchId) {
       await supabase.from('payment_status').upsert({
         id: user.id,
-        status: 'pending',
+        payment_state: 'pending',
         batch_id: user.batchId,
       });
     }

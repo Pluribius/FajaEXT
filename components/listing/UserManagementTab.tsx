@@ -117,6 +117,7 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
     const [roleFilter, setRoleFilter] = useState<UserRole[]>([]);
     const [statusFilter, setStatusFilter] = useState<string>('todos');
     const [batchFilter, setBatchFilter] = useState<string>('todos');
+    const [onlyVisibleFilter, setOnlyVisibleFilter] = useState(false);
     const [sortBy, setSortBy] = useState<SortOption>('name-asc');
 
     const [currentPage, setCurrentPage] = useState(1);
@@ -208,8 +209,9 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
             const matchesBatch =
                 batchFilter === 'todos' ||
                 (batchFilter === 'unassigned' ? !u.batchId : u.batchId === batchFilter);
+            const matchesVisible = !onlyVisibleFilter || u.visibleToViewers;
 
-            return matchesSearch && matchesRole && matchesStatus && matchesBatch;
+            return matchesSearch && matchesRole && matchesStatus && matchesBatch && matchesVisible;
         });
 
         return filtered.sort((a, b) => {
@@ -470,6 +472,19 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
                                 ))}
                             </select>
                         </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setOnlyVisibleFilter((prev) => !prev)}
+                            className={`min-h-[40px] md:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                onlyVisibleFilter
+                                    ? 'bg-indigo-600 text-white border-indigo-600'
+                                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                            }`}
+                        >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>En Lista (Visible)</span>
+                        </button>
 
                         <div className="flex items-center gap-1.5">
                             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider hidden sm:inline">Por Pág:</span>

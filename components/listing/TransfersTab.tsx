@@ -91,6 +91,8 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId }) =>
   const [feeRecords, setFeeRecords] = useState<Record<string, FeeRecord>>({});
   const [selectedBankId, setSelectedBankId] = useState<string>('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [feeSearch, setFeeSearch] = useState('');
+  const [feeSort, setFeeSort] = useState<'name-asc' | 'name-desc' | 'id-asc' | 'id-desc'>('name-asc');
 
   // Updated Bank Account Form State
   const [phonePrefix, setPhonePrefix] = useState('0414');
@@ -99,7 +101,25 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId }) =>
   const [idNumber, setIdNumber] = useState('');
   const [bankCode, setBankCode] = useState('0134');
 
-  const approvedUsers = useMemo(() => users.filter((u) => u.status === 'aprobado'), [users]);
+  const approvedUsers = useMemo(() => {
+    const q = feeSearch.trim().toLowerCase();
+    return users
+      .filter((u) => u.status === 'aprobado')
+      .filter(
+        (u) =>
+          !q ||
+          u.fullName.toLowerCase().includes(q) ||
+          u.idNumber.toLowerCase().includes(q) ||
+          formatIdNumber(u).toLowerCase().includes(q)
+      )
+      .sort((a, b) => {
+        if (feeSort === 'name-asc') return a.fullName.localeCompare(b.fullName, 'es');
+        if (feeSort === 'name-desc') return b.fullName.localeCompare(a.fullName, 'es');
+        const numA = parseInt(a.idNumber.replace(/\D/g, ''), 10) || 0;
+        const numB = parseInt(b.idNumber.replace(/\D/g, ''), 10) || 0;
+        return feeSort === 'id-asc' ? numA - numB : numB - numA;
+      });
+  }, [users, feeSearch, feeSort]);
 
   const loadData = async () => {
     try {
@@ -318,14 +338,33 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId }) =>
 
       {/* Approved Users $30 Fee Cancellation Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <CreditCard className="w-4 h-4 text-emerald-600" />
             <span>Usuarios Aprobados — Cancelación de Tarifa ($30.00)</span>
+            <span className="text-xs font-mono font-bold text-slate-500 tabular-nums">
+              ({approvedUsers.length})
+            </span>
           </div>
-          <span className="text-xs font-mono font-bold text-slate-600 tabular-nums">
-            {approvedUsers.length} usuarios aprobados
-          </span>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <input
+              type="text"
+              value={feeSearch}
+              onChange={(e) => setFeeSearch(e.target.value)}
+              placeholder="Buscar por nombre o cédula..."
+              className="min-h-[40px] md:min-h-[36px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900"
+            />
+            <select
+              value={feeSort}
+              onChange={(e) => setFeeSort(e.target.value as any)}
+              className="min-h-[40px] md:min-h-[36px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800"
+            >
+              <option value="name-asc">Nombre: A → Z</option>
+              <option value="name-desc">Nombre: Z → A</option>
+              <option value="id-asc">Cédula: Menor a Mayor</option>
+              <option value="id-desc">Cédula: Mayor a Menor</option>
+            </select>
+          </div>
         </div>
 
         {/* Desktop & Tablet Table */}

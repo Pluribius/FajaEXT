@@ -2,9 +2,9 @@
 
 **Plataforma:** fajaext.online
 
-**Última actualización:** 2 de diciembre de 2026
+**Última actualización:** 5 de diciembre de 2026
 
-El presente Acuerdo de Licencia de Usuario Final (en adelante, el "Acuerdo") constituye un convenio entre usted (en adelante, el "Usuario") y los operadores de la plataforma web **fajaext.online** (en adelante, la "Plataforma").
+El presente Acuerdo de Licencia de Usuario Final (en adelante, el "Acuerdo") constituye un convenio entre los interesados en recibir el beneficio obtenido del conflicto ya resuelto de las Actas Convenio (en adelante, el "Usuario") y los operadores de la plataforma web **fajaext.online** (en adelante, la "Plataforma").
 
 Al marcar la casilla de aceptación, registrarse, acceder o utilizar los servicios ofrecidos en **fajaext.online**, el Usuario declara haber leído, comprendido y aceptado íntegramente los términos y condiciones aquí estipulados. Si no está de acuerdo con la totalidad de este Acuerdo, deberá abstenerse de registrarse y utilizar la Plataforma.
 
@@ -24,9 +24,9 @@ Al marcar la casilla de aceptación, registrarse, acceder o utilizar los servici
 
 ### 3. Condiciones Económicas y Tarifa de Procesamiento
 
-3.1. **Costo del Servicio:** El uso de las herramientas de gestión y procesamiento administrativo de la Plataforma conlleva un cargo único de **treinta dólares de los Estados Unidos de América (USD $30,00)** (o su equivalente calculado según las pasarelas de pago habilitadas al momento de la transacción) por concepto de gastos administrativos, soporte técnico y conformación de expedientes (*dossiers*) para fines estrictamente administrativos.
+3.1. **Costo del Servicio:** El uso de las herramientas de gestión y procesamiento administrativo de la Plataforma conlleva un cargo único de **treinta dólares de los Estados Unidos de América (USD $30,00, o su equivalente en bolívares a la tasa del Banco Central de Venezuela [BCV])** (o su equivalente calculado según las pasarelas de pago habilitadas al momento de la transacción) por concepto de gastos administrativos, soporte técnico y conformación de expedientes (*dossiers*) para fines estrictamente administrativos.
 
-3.2. **Naturaleza de la Tarifa:** El Usuario comprende y acepta que el monto de USD $30,00 remunera exclusivamente el servicio privado de gestión, estructuración documental y procesamiento tecnológico prestado por **fajaext.online**, y no constituye un arancel público, tasa estatal ni garantiza la aprobación definitiva del beneficio por parte del organismo gubernamental competente.
+3.2. **Naturaleza de la Tarifa:** El Usuario comprende y acepta que el monto de **USD $30,00** (o su equivalente a la tasa BCV) remunera exclusivamente el servicio privado de gestión, estructuración documental y procesamiento tecnológico prestado por **fajaext.online**, y no constituye un arancel público, tasa estatal ni garantiza la aprobación definitiva del beneficio por parte del organismo gubernamental competente.
 
 3.3. **Política de Pagos y Reembolsos:** El pago deberá realizarse de forma íntegra a través de los métodos autorizados en la Plataforma antes de finalizar el procesamiento de la solicitud. Una vez iniciado el procesamiento administrativo y técnico de los datos del Usuario, el pago no será reembolsable, salvo en casos de falla técnica comprobable imputable exclusivamente a la Plataforma que impida la ejecución del servicio.
 
@@ -55,7 +55,7 @@ Al registrarse y utilizar **fajaext.online**, el Usuario declara bajo fe de jura
 * Errores, omisiones o falsedades en los datos o declaraciones suministradas directamente por el Usuario.
 * Interrupciones del servicio derivadas de fallas en los sistemas estatales, proveedores de internet, cortes eléctricos o causas de fuerza mayor.
 
-6.2. En cualquier caso, la responsabilidad máxima de **fajaext.online** frente al Usuario estará limitada al monto efectivamente abonado por este último por concepto de tarifa de procesamiento (USD $30,00).
+6.2. En cualquier caso, la responsabilidad máxima de **fajaext.online** frente al Usuario estará limitada al monto efectivamente abonado por este último por concepto de tarifa de procesamiento (**USD $30,00**, o su equivalente a la tasa BCV).
 
 ### 7. Propiedad Intelectual
 
@@ -75,4 +75,8 @@ El presente Acuerdo se regirá e interpretará de conformidad con las leyes de l
 
 **DECLARACIÓN DE ACEPTACIÓN:**
 
-*Al hacer clic en "Acepto" o continuar con el registro en **fajaext.online**, confirmo que he leído este Acuerdo, declaro cumplir con todos los requisitos y condiciones exigidos, entiendo que se trata de un servicio privado independiente con un costo de procesamiento de USD $30,00, y acepto quedar vinculado por sus términos.*
+*Al hacer clic en "Acepto" o continuar con el registro en **fajaext.online**, confirmo que he leído este Acuerdo, declaro cumplir con todos los requisitos y condiciones exigidos, entiendo que se trata de un servicio privado independiente con un costo de procesamiento de **USD $30,00** (o su equivalente a la tasa BCV), y acepto quedar vinculado por sus términos.*
+
+---
+
+**Nota de **fajaext.online**:** *Agradecemos a los delegados que lograron este beneficio después de tantos años de lucha y sacrificios por parte de ellos; asimismo, se aclara que su único vínculo se deriva de ser las personas a la cabeza de este logro. Todo contacto para lograr la verificación y aprobación entre las partes involucradas debe contar con su apoyo y diligencia. En ningún momento y bajo ninguna circunstancia queremos restar valor a su labor; por el contrario, manifestamos que **EL LOGRO DE ESTE BENEFICIO ES ÚNICA Y EXCLUSIVAMENTE DEBIDO A LA GLORIA DE DIOS QUE FUE DEPOSITADA EN ELLOS**.*

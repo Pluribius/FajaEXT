@@ -29,7 +29,7 @@ export const IndustrialFooter = () => {
             </div>
 
             <p className="text-white/80 text-xs sm:text-sm leading-relaxed max-w-sm">
-              Programa voluntario de compilación y digitalización documental de ex-trabajadores de la Faja Petrolífera del Orinoco (1990–2010 / Proyecto Hamaca) para la regularización de pasivos laborales ante PDVSA y operadoras internacionales.
+              Programa voluntario de compilación y digitalización documental de ex-trabajadores de la Faja Petrolífera del Orinoco para la regularización de pasivos laborales ante PDVSA y operadoras internacionales.
             </p>
 
           </div>
@@ -64,9 +64,6 @@ export const IndustrialFooter = () => {
             </h5>
             <ul className="space-y-2 text-xs text-white/75">
               <li>
-                <span>PDVSA Casa Matriz</span>
-              </li>
-              <li>
                 <span>Decreto de Nacionalización 2007</span>
               </li>
               <li>
@@ -98,11 +95,11 @@ export const IndustrialFooter = () => {
             © {new Date().getFullYear()} FAJAEXT 🇻🇪 • Made by LUA
           </div>
           <div className="flex items-center gap-6">
-            <Link href="/terminos" className="hover:text-white transition-colors">
-              Términos de Consulta
+            <Link href="/EULA" className="hover:text-white transition-colors">
+              Términos de Uso.
             </Link>
-            <Link href="/privacidad" className="hover:text-white transition-colors">
-              Protección de Datos Laborales
+            <Link href="/privacy" className="hover:text-white transition-colors">
+              Protección de Datos Laborales.
             </Link>
           </div>
         </div>

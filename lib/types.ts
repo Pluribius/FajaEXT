@@ -10,6 +10,8 @@ export interface AppUser {
   phone: string;
   idNumber: string; // Documento de identidad / Cédula (números)
   idPhotoUrl: string; // Foto del documento subido
+  workProofUrl?: string; // Constancia laboral / BANAVIH
+  company?: string; // Empresa / Operadora
   password?: string;
   role: UserRole;
   status: VerificationStatus;

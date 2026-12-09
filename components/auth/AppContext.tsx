@@ -59,6 +59,8 @@ interface AppContextType {
     idNumber: string;
     idType?: boolean;
     idPhotoUrl: string;
+    workProofUrl?: string;
+    company?: string;
     password?: string;
   }) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
@@ -210,11 +212,11 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     if (user) {
       try {
         localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
-      } catch {}
+      } catch { }
     } else {
       try {
         localStorage.removeItem(CURRENT_USER_KEY);
-      } catch {}
+      } catch { }
     }
   }, []);
 
@@ -237,7 +239,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
           }
           try {
             localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(merged));
-          } catch {}
+          } catch { }
           return merged;
         });
 
@@ -259,7 +261,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
             const updatedCurrent = { ...current, ...fresh };
             try {
               localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(updatedCurrent));
-            } catch {}
+            } catch { }
             return updatedCurrent;
           }
           return current;
@@ -297,7 +299,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
               }
               try {
                 localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(nextList));
-              } catch {}
+              } catch { }
               return nextList;
             });
           } else if (payload.eventType === 'DELETE') {
@@ -384,7 +386,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
           try {
             localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(sessionUser));
-          } catch {}
+          } catch { }
           return sessionUser;
         });
       }
@@ -502,6 +504,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     idNumber: string;
     idType?: boolean;
     idPhotoUrl: string;
+    workProofUrl?: string;
+    company?: string;
     password?: string;
   }): Promise<{ success: boolean; error?: string }> => {
     const cleanEmail = payload.email.trim().toLowerCase();
@@ -547,13 +551,19 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
           },
         });
 
+        if (authErr) {
+          // If the user already exists, return the error to the UI
+          if (authErr.message.includes('already registered') || authErr.status === 422) {
+            return { success: false, error: 'Ya existe una cuenta registrada con este correo electrónico.' };
+          }
+          return { success: false, error: authErr.message };
+        }
+
         if (authData?.user?.id) {
           finalUserId = authData.user.id;
-        } else if (authErr) {
-          console.warn('[Supabase Auth SignUp note]:', authErr.message);
         }
       } catch (err: any) {
-        console.warn('[Supabase SignUp exception]:', err?.message);
+        return { success: false, error: err?.message };
       }
     }
 
@@ -603,7 +613,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const logout = async () => {
     try {
       await supabase.auth.signOut();
-    } catch {}
+    } catch { }
     saveCurrentUser(null);
     router.push('/home');
   };

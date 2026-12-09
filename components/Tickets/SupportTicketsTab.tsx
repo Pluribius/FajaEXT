@@ -82,10 +82,22 @@ export const SupportTicketsTab: React.FC<SupportTicketsTabProps> = ({
   replyToTicket,
   currentAdminName = 'Administrador',
 }) => {
+  const [liveTickets, setLiveTickets] = useState<SupportTicket[]>(tickets);
   const [threadOverrides, setThreadOverrides] = useState<Record<string, TicketNode[]>>({});
   const [forkedTickets, setForkedTickets] = useState<SupportTicket[]>([]);
   const [deletedTicketIds, setDeletedTicketIds] = useState<string[]>([]);
   const [expandedTicketIds, setExpandedTicketIds] = useState<Record<string, boolean>>({});
+
+  React.useEffect(() => {
+    fetch('/api/tickets', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json && Array.isArray(json.tickets)) {
+          setLiveTickets(json.tickets);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Filters: default to OPEN tickets
   const [statusFilter, setStatusFilter] = useState<'open' | 'closed' | 'all'>('open');
@@ -98,7 +110,7 @@ export const SupportTicketsTab: React.FC<SupportTicketsTabProps> = ({
   const [closingModeIds, setClosingModeIds] = useState<Record<string, boolean>>({});
 
   const allTicketsWithNodes = useMemo(() => {
-    const combined = [...forkedTickets, ...tickets].filter((t) => !deletedTicketIds.includes(t.id));
+    const combined = [...forkedTickets, ...liveTickets].filter((t) => !deletedTicketIds.includes(t.id));
     return combined.map((t) => {
       const nodes = threadOverrides[t.id] || hydrateTicketNodes(t);
       const endNode = nodes.find((n) => n.type === 'end') || null;

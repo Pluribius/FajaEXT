@@ -18,7 +18,10 @@ import {
   Check,
   Shield,
   Upload,
+  Sun,
+  Moon,
 } from 'lucide-react';
+import { useTheme } from 'next-themes';
 import { useApp } from '@/components/auth/AppContext';
 import { SupportTicket, getUserUID, formatIdNumber } from '@/lib/types';
 import { DocumentImage } from '@/lib/DocumentImage';
@@ -472,32 +475,30 @@ export const ClientPortal = () => {
                 <div className="grid grid-cols-4 text-center mt-3 gap-2">
                   <div className="flex flex-col items-center">
                     <span className="w-4 h-4 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center text-[10px] font-black">✓</span>
-                    <span className="text-[11px] font-bold text-slate-200 mt-1">1. Registro</span>
-                    <span className="text-[10px] text-slate-500">{currentUser.createdAt}</span>
+                    <span className="text-[11px] font-bold text-slate-200 mt-1">1. Registro de datos</span>
+                    <span className="text-[10px] text-slate-500 tabular-nums">{currentUser.createdAt}</span>
                   </div>
 
                   <div className="flex flex-col items-center">
-                    <span className="w-4 h-4 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center text-[10px] font-black">✓</span>
-                    <span className="text-[11px] font-bold text-slate-200 mt-1">2. Cédula Adjunta</span>
-                    <span className="text-[10px] text-slate-500">Digitalizada</span>
-                  </div>
-
-                  <div className="flex flex-col items-center">
-                    <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${isApproved ? 'bg-emerald-500 text-slate-950' : 'bg-amber-500 text-slate-950 animate-pulse'
-                      }`}>
+                    <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${isApproved ? 'bg-emerald-500 text-slate-950' : 'bg-amber-500 text-slate-950 animate-pulse'}`}>
                       {isApproved ? '✓' : '•'}
                     </span>
-                    <span className="text-[11px] font-bold text-slate-200 mt-1">3. Auditoría</span>
-                    <span className="text-[10px] text-slate-500">{isApproved ? 'Certificada' : 'En Cola'}</span>
+                    <span className="text-[11px] font-bold text-slate-200 mt-1">2. Expediente Validado</span>
+                    <span className="text-[10px] text-slate-500">{isApproved ? 'Validado' : 'En Revisión'}</span>
                   </div>
 
                   <div className="flex flex-col items-center">
-                    <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${isApproved ? 'bg-emerald-500 text-slate-950 shadow-[0_0_8px_#10b981]' : 'bg-slate-700 text-slate-400'
-                      }`}>
+                    <span className="w-4 h-4 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center text-[10px] font-black">3</span>
+                    <span className="text-[11px] font-bold text-slate-200 mt-1">3. Deuda de Trámite Cancelada</span>
+                    <span className="text-[10px] text-slate-500">Tarifa $30.00</span>
+                  </div>
+
+                  <div className="flex flex-col items-center">
+                    <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black ${isApproved ? 'bg-emerald-500 text-slate-950 shadow-[0_0_8px_#10b981]' : 'bg-slate-700 text-slate-400'}`}>
                       {isApproved ? '✓' : '4'}
                     </span>
-                    <span className="text-[11px] font-bold text-slate-200 mt-1">4. Acta Convenio</span>
-                    <span className="text-[10px] text-slate-500">{isApproved ? 'Nómina Oficial' : 'Pendiente'}</span>
+                    <span className="text-[11px] font-bold text-slate-200 mt-1">4. Expediente Completo y listo para Trámite de Pasivos</span>
+                    <span className="text-[10px] text-slate-500">{isApproved ? 'Listo' : 'Pendiente'}</span>
                   </div>
                 </div>
               </div>
@@ -547,6 +548,11 @@ export const ClientPortal = () => {
                       <span className="font-mono text-slate-200 truncate max-w-[200px]" title={currentUser.email}>
                         {currentUser.email}
                       </span>
+                    </div>
+
+                    <div className="py-2 flex items-center justify-between">
+                      <span className="text-slate-400 text-[11px]">Empresa / Operadora:</span>
+                      <span className="font-bold text-slate-200">{(currentUser as any).company || 'No registrada'}</span>
                     </div>
 
                     <div className="py-2 flex items-center justify-between">
@@ -647,12 +653,12 @@ export const ClientPortal = () => {
                   />
                   <button
                     type="button"
-                    disabled={isUploadingDoc}
+                    disabled={isUploadingDoc || isApproved}
                     onClick={() => docFileInputRef.current?.click()}
-                    className="w-full py-1.5 bg-[#d9251d] hover:bg-[#b81c15] disabled:opacity-50 text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full min-h-[40px] py-1.5 bg-[#d9251d] hover:bg-[#b81c15] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    <span>{isUploadingDoc ? 'Subiendo Cédula...' : 'Subir / Actualizar Cédula'}</span>
+                    <span>{isApproved ? 'Edición bloqueada (Verificado)' : isUploadingDoc ? 'Subiendo Cédula...' : 'Subir / Actualizar Cédula'}</span>
                   </button>
                   {docUploadMsg && (
                     <p className={`text-[11px] font-semibold ${docUploadMsg.success ? 'text-emerald-400' : 'text-red-400'}`}>

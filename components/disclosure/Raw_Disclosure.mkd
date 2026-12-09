@@ -1,0 +1,87 @@
+**AVISO DE DIVULGACIÓN Y TRATAMIENTO DE DATOS PERSONALES**
+
+**Plataforma:** fajaext.online
+
+**Última actualización:** 9 de diciembre de 2026
+
+El presente Aviso de Divulgación y Tratamiento de Datos Personales (en adelante, el "Aviso") explica cómo los operadores de **fajaext.online** (en adelante, la "Plataforma") recolectan, almacenan, tratan, resguardan y divulgan los datos personales de quienes acceden, se registran o gestionan trámites en la Plataforma (en adelante, el "Usuario").
+
+---
+
+### 1. Naturaleza de la Plataforma e Independencia Institucional
+
+1.1. **fajaext.online** es una plataforma digital privada e independiente orientada a la asistencia tecnológica, gestión administrativa y conformación de expedientes (*dossiers*) relacionados con los beneficios derivados del "Acta Convenio" de las Asociaciones Estratégicas en la República Bolivariana de Venezuela.
+
+1.2. **fajaext.online** no es un portal oficial del Estado venezolano ni pertenece, representa o está afiliada a ningún ministerio, organismo público, empresa mixta o entidad gubernamental.
+
+---
+
+### 2. Categorías de Datos Personales y Registros Recolectados
+
+Para prestar el servicio solicitado, la Plataforma recolecta y gestiona información vinculada al perfil y trámite del Usuario:
+
+* **Identificación:** nombre legal completo, tipo (`V-` / `E-`) y número de cédula, y fotografía o documento de identidad (`id_document_url`)
+* **Contacto:** correo electrónico y número telefónico
+* **Expediente y afiliación:** empresa u operadora seleccionada (como Ameriven, Petrozuata, Otepi, Sincor, Costa Norte, Cerro negro, Apoyoman u Otros) y recaudos o constancias cargadas (como constancia laboral o BANAVIH)
+* **Cuenta, verificación y pagos:** credenciales de acceso, registros de actividad, estado de verificación (`pending`, `approved`, `rejected` / `pendiente`, `aprobado`, `rechazado`), lote o expediente (`batch_id`) y datos asociados al estado de pago o validación de la tarifa de procesamiento administrativo de **USD $30,00** (o su equivalente en bolívares a la tasa del Banco Central de Venezuela [BCV] o pasarelas habilitadas)
+
+
+
+---
+
+### 3. Finalidades del Tratamiento de Datos
+
+La información recolectada se utiliza para:
+
+* Crear y administrar la cuenta del Usuario y sincronizar su perfil y documentos en la infraestructura de la Plataforma (incluyendo servicios de base de datos y autenticación como Supabase)
+* Verificar la identidad del titular, revisar recaudos y conformar su expediente administrativo
+* Gestionar tickets de soporte técnico, aclaratorias o incidencias del proceso de registro
+* Prevenir fraudes, cumplir obligaciones legales aplicables y mantener la operatividad y seguridad del servicio
+
+
+
+---
+
+### 4. Divulgación, Encargados y Límites del Tratamiento
+
+4.1. **fajaext.online** no vende ni cede bases de datos personales del Usuario a terceros con fines publicitarios ajenos al servicio.
+
+4.2. Los datos del Usuario únicamente podrán compartirse o divulgarse en los siguientes supuestos:
+
+* Con las partes, delegados o instancias involucradas en la verificación, seguimiento y gestión del trámite solicitado por el Usuario
+* Con proveedores de infraestructura tecnológica, alojamiento, autenticación, almacenamiento o procesamiento de pagos que operan bajo medidas de seguridad y confidencialidad
+* Cuando lo exija una autoridad administrativa o judicial competente conforme a las leyes de la República Bolivariana de Venezuela
+
+
+
+---
+
+### 5. Declaraciones, Veracidad y Limitación de Responsabilidad
+
+5.1. El Usuario declara bajo fe de juramento que los datos y documentos aportados son veraces, exactos, actuales y le corresponden, y que gestiona su trámite personal (salvo autorización expresa y por escrito de los administradores de **fajaext.online**).
+
+5.2. El Usuario declara cumplir con las condiciones del Acuerdo de Licencia de Usuario Final (EULA), incluyendo no mantener reclamos, demandas o litigios contra las entidades, operadoras o instituciones vinculadas con las Asociaciones Estratégicas, ni tener antecedentes, imputaciones, procesos o cargos penales vigentes o pendientes contra el patrimonio público o el Estado venezolano.
+
+5.3. **fajaext.online** aplica medidas técnicas y administrativas razonables para proteger los datos, pero no asume responsabilidad por inexactitudes u omisiones en los datos suministrados por el Usuario, fallas de plataformas o sistemas estatales, interrupciones eléctricas o de conectividad, ni eventos de fuerza mayor.
+
+---
+
+### 6. Conservación, Actualización de Datos y Modificaciones
+
+6.1. Los datos se conservan durante el tiempo necesario para atender el trámite administrativo, el soporte asociado y los requerimientos legales aplicables.
+
+6.2. El Usuario puede solicitar la actualización o corrección de sus datos de contacto o perfil a través de los canales habilitados en la Plataforma; la falsedad o inexactitud relevante podrá dar lugar a la suspensión o cancelación del acceso conforme al EULA.
+
+6.3. **fajaext.online** puede actualizar este Aviso en cualquier momento, entrando en vigor las modificaciones desde su publicación en la Plataforma.
+
+---
+
+### 7. Legislación Aplicable y Jurisdicción
+
+Este Aviso se rige por las leyes de la República Bolivariana de Venezuela, y cualquier controversia derivada de su aplicación o interpretación se someterá a los tribunales competentes de la ciudad de Caracas, Venezuela.
+
+---
+
+**DECLARACIÓN DE CONFORMIDAD:**
+
+Al continuar utilizando **fajaext.online**, declaro haber leído este Aviso de Divulgación y Tratamiento de Datos Personales y autorizo el tratamiento de mi información conforme a lo aquí establecido y al EULA vigente de la Plataforma.
