@@ -18,6 +18,10 @@ CREATE TABLE public.bank_accounts (
   created_at timestamptz NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
+UPDATE public.payment_status
+SET bank_account_id = NULL
+WHERE bank_account_id IS NOT NULL;
+
 ALTER TABLE public.payment_status
   ADD CONSTRAINT payment_status_bank_account_id_fkey
   FOREIGN KEY (bank_account_id) REFERENCES public.bank_accounts(id) ON DELETE SET NULL;
@@ -41,6 +45,9 @@ ALTER TABLE public.payment_status
 ALTER TABLE public.payment_status
   ADD CONSTRAINT payment_status_payment_state_check
   CHECK (payment_state IN ('unassigned', 'pending', 'in_review', 'completed', 'approved'));
+
+ALTER TABLE public.payment_batches
+  ADD COLUMN IF NOT EXISTS alias text NULL;
 
 ALTER TABLE public.bank_accounts ENABLE ROW LEVEL SECURITY;
 
