@@ -1,23 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { AppUser, SupabaseProfile, profileToAppUser } from './types';
-export async function updatePaymentReceiptInSupabase(
-  id: string,
-  receiptUrl: string
-): Promise<{ success: boolean; error?: string }> {
-  try {
-    const { error } = await supabase.from('payment_status').upsert({
-      id,
-      receipt_url: receiptUrl,
-      payment_state: 'pending', // Moves to pending review once uploaded
-      user_submitted_at: new Date().toISOString(),
-    });
 
-    if (error) throw error;
-    return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Error al guardar comprobante' };
-  }
-}
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
@@ -37,10 +20,10 @@ export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
 // Caching and Deduplication Maps
 const profileCache = new Map<string, { data: AppUser | null; timestamp: number }>();
 const inFlightRequests = new Map<string, Promise<AppUser | null>>();
-const CACHE_TTL = 15000; // 15-second cache window
+const CACHE_TTL = 15000;
 
 /**
- * Fetch all users from Supabase database (users_info joined with contact_info, documents, verification_status, payment_status)
+ * Fetch all users from Supabase database
  */
 export async function getUsersFromSupabase(): Promise<{
   success: boolean;
@@ -48,7 +31,6 @@ export async function getUsersFromSupabase(): Promise<{
   error?: string;
 }> {
   try {
-    // 1. Prefer fetching via our internal API route which has full service-role database access[cite: 1, 4]
     if (typeof window !== 'undefined') {
       const res = await fetch('/api/admin/users', { cache: 'no-store' });
       if (res.ok) {
@@ -59,7 +41,6 @@ export async function getUsersFromSupabase(): Promise<{
       }
     }
 
-    // 2. Direct client fallback (if authenticated session or direct access)[cite: 1, 4]
     const { data, error } = await supabase
       .from('users_info')
       .select('*, contact_info(*), documents(*), verification_status(*), payment_status(*)')
@@ -86,11 +67,10 @@ export async function getUsersFromSupabase(): Promise<{
   }
 }
 
-// Alias for backwards compatibility[cite: 1, 4]
 export const getProfilesFromSupabase = getUsersFromSupabase;
 
 /**
- * Fetch a single user profile by Auth/Profile UUID with in-flight deduplication & caching
+ * Fetch a single user profile by ID
  */
 export async function getProfileById(id: string): Promise<AppUser | null> {
   if (!id) return null;
@@ -98,17 +78,14 @@ export async function getProfileById(id: string): Promise<AppUser | null> {
   const now = Date.now();
   const cached = profileCache.get(id);
 
-  // 1. Return fresh cached data if available
   if (cached && now - cached.timestamp < CACHE_TTL) {
     return cached.data;
   }
 
-  // 2. If a request for this ID is already in flight, reuse the active promise (prevents connection storms)
   if (inFlightRequests.has(id)) {
     return inFlightRequests.get(id)!;
   }
 
-  // 3. Create a single shared promise for this fetch operation
   const fetchPromise = (async () => {
     try {
       const { data, error } = await supabase
@@ -118,7 +95,6 @@ export async function getProfileById(id: string): Promise<AppUser | null> {
         .maybeSingle();
 
       if (error || !data) {
-        // Fallback: fetch via service-role endpoint if client direct query was blocked by RLS or relation limits
         if (typeof window !== 'undefined') {
           try {
             const res = await fetch('/api/admin/users', { cache: 'no-store' });
@@ -150,7 +126,6 @@ export async function getProfileById(id: string): Promise<AppUser | null> {
       console.warn('[Supabase] Exception fetching profile by ID:', err);
       return null;
     } finally {
-      // Remove from in-flight map once resolved
       inFlightRequests.delete(id);
     }
   })();
@@ -160,7 +135,7 @@ export async function getProfileById(id: string): Promise<AppUser | null> {
 }
 
 /**
- * Create or update a profile in Supabase[cite: 1, 4]
+ * Create or update a profile in Supabase
  */
 export async function upsertProfileInSupabase(user: {
   id: string;
@@ -180,7 +155,6 @@ export async function upsertProfileInSupabase(user: {
     const firstName = nameParts[0] || 'Usuario';
     const lastName = nameParts.slice(1).join(' ') || 'Registrado';
 
-    // 1. Upsert users_info[cite: 1, 4]
     await supabase.from('users_info').upsert({
       id: user.id,
       first_name: firstName,
@@ -190,14 +164,12 @@ export async function upsertProfileInSupabase(user: {
       ID_Type: user.idType !== undefined ? user.idType : true,
     });
 
-    // 2. Upsert contact_info[cite: 1, 4]
     await supabase.from('contact_info').upsert({
       id: user.id,
       email: user.email.toLowerCase().trim(),
       phone: user.phone || null,
     });
 
-    // 3. Upsert documents
     if (user.idPhotoUrl || user.workProofUrl) {
       await supabase.from('documents').upsert({
         id: user.id,
@@ -206,7 +178,6 @@ export async function upsertProfileInSupabase(user: {
       });
     }
 
-    // 4. Upsert verification_status[cite: 1, 4]
     const dbStatus =
       user.verificationStatus === 'aprobado'
         ? 'approved'
@@ -221,7 +192,6 @@ export async function upsertProfileInSupabase(user: {
       company: user.company || null,
     });
 
-    // 5. Upsert payment_status if batchId[cite: 1, 4]
     if (user.batchId) {
       await supabase.from('payment_status').upsert({
         id: user.id,
@@ -237,7 +207,7 @@ export async function upsertProfileInSupabase(user: {
 }
 
 /**
- * Update user general profile info[cite: 1, 4]
+ * Update user general profile info
  */
 export async function updateUserInSupabase(
   id: string,
@@ -251,6 +221,7 @@ export async function updateUserInSupabase(
     status?: 'aprobado' | 'pendiente' | 'rechazado';
     batchId?: string;
     idPhotoUrl?: string;
+    workProofUrl?: string; // <--- ADDED
     company?: string;
   }
 ): Promise<{ success: boolean; error?: string }> {
@@ -292,17 +263,16 @@ export async function updateUserInSupabase(
       await supabase.from('contact_info').update(contactUpdates).eq('id', id);
     }
 
-    if (updates.idPhotoUrl) {
-      await supabase.from('documents').upsert({
-        id,
-        id_document_url: updates.idPhotoUrl,
-      });
+    if (updates.idPhotoUrl || updates.workProofUrl) {
+      const docUpdates: any = { id };
+      if (updates.idPhotoUrl) docUpdates.id_document_url = updates.idPhotoUrl;
+      if (updates.workProofUrl) docUpdates.work_proof_url = updates.workProofUrl; // <--- ADDED
+      await supabase.from('documents').upsert(docUpdates);
     }
 
     if (updates.company !== undefined) {
       await supabase.from('verification_status').update({ company: updates.company }).eq('id', id);
     }
-
 
     return { success: true };
   } catch (err: any) {
@@ -311,7 +281,7 @@ export async function updateUserInSupabase(
 }
 
 /**
- * Update user verification status in Supabase[cite: 1, 4]
+ * Update user verification status
  */
 export async function updateVerificationInSupabase(
   id: string,
@@ -350,9 +320,6 @@ export async function updateVerificationInSupabase(
   }
 }
 
-/**
- * Bulk update verification status for multiple users[cite: 1, 4]
- */
 export async function bulkUpdateVerificationInSupabase(
   userIds: string[],
   status: 'aprobado' | 'pendiente' | 'rechazado'
@@ -374,9 +341,6 @@ export async function bulkUpdateVerificationInSupabase(
   }
 }
 
-/**
- * Delete user from Supabase[cite: 1, 4]
- */
 export async function deleteUserFromSupabase(userId: string): Promise<{ success: boolean; error?: string }> {
   try {
     if (typeof window !== 'undefined') {
@@ -395,9 +359,6 @@ export async function deleteUserFromSupabase(userId: string): Promise<{ success:
   }
 }
 
-/**
- * Bulk delete users from Supabase
- */
 export async function bulkDeleteUsersFromSupabase(userIds: string[]): Promise<{ success: boolean; error?: string }> {
   try {
     if (typeof window !== 'undefined') {
@@ -416,9 +377,6 @@ export async function bulkDeleteUsersFromSupabase(userIds: string[]): Promise<{ 
   }
 }
 
-/**
- * Test connectivity to the Supabase backend[cite: 1, 4]
- */
 export async function checkSupabaseConnection(): Promise<{
   connected: boolean;
   message: string;
@@ -461,9 +419,6 @@ export async function checkSupabaseConnection(): Promise<{
   }
 }
 
-/**
- * Resend confirmation email via Supabase Auth[cite: 1, 4]
- */
 export async function resendConfirmationEmail(email: string): Promise<{
   success: boolean;
   message?: string;
@@ -490,9 +445,6 @@ export async function resendConfirmationEmail(email: string): Promise<{
   }
 }
 
-/**
- * Update user email in Supabase Auth & public.profiles[cite: 1, 4]
- */
 export async function updateUserEmail(
   newEmail: string,
   userId?: string
@@ -510,15 +462,14 @@ export async function updateUserEmail(
 
     if (userId) {
       const { error: profileError } = await supabase
-        .from('profiles')
+        .from('contact_info')
         .update({
           email: cleanEmail,
-          updated_at: new Date().toISOString(),
         })
         .eq('id', userId);
 
       if (profileError) {
-        console.warn('[Supabase] Profiles table email update note:', profileError.message);
+        console.warn('[Supabase] Contact_info table email update note:', profileError.message);
       }
     }
 
@@ -531,9 +482,6 @@ export async function updateUserEmail(
   }
 }
 
-/**
- * Update user password in Supabase Auth[cite: 1, 4]
- */
 export async function updateUserPassword(newPassword: string): Promise<{
   success: boolean;
   message?: string;

@@ -41,6 +41,7 @@ export interface SupabaseProfile {
   email: string;
   phone?: string | null;
   id_document_url?: string | null;
+  work_proof_url?: string | null;
   verification_status: string;
   batch_id?: string | null;
   verified_at?: string | null;
@@ -65,6 +66,7 @@ export interface SupabaseUserInfoJoined {
   documents?: {
     id: string;
     id_document_url: string;
+    work_proof_url?: string | null; // <-- ADD THIS
   } | null;
   verification_status?: {
     id: string;
@@ -111,6 +113,9 @@ export function supabaseJoinedToAppUser(row: SupabaseUserInfoJoined): AppUser {
   const batchId = row.payment_status?.batch_id || undefined;
   const idType = row.ID_Type !== undefined ? row.ID_Type : true;
 
+  const rawWorkProof = row.documents?.work_proof_url; // <-- ADD THIS
+  const workProofUrl = rawWorkProof ? resolveDocumentImageUrl(rawWorkProof) : undefined;
+
   // 1. EXTRACT COMPANY
   const company = row.verification_status?.company || undefined;
 
@@ -121,6 +126,7 @@ export function supabaseJoinedToAppUser(row: SupabaseUserInfoJoined): AppUser {
     phone,
     idNumber: row.id_number || '',
     idPhotoUrl,
+    workProofUrl,
     role,
     status,
     visibleToViewers: status === 'aprobado',
@@ -165,6 +171,7 @@ export function profileToAppUser(profile: SupabaseProfile, defaultRole: UserRole
     phone: profile.phone || '',
     idNumber: profile.id_number,
     idPhotoUrl: resolveDocumentImageUrl(profile.id_document_url),
+    workProofUrl: profile.work_proof_url ? resolveDocumentImageUrl(profile.work_proof_url) : undefined,
     role,
     status,
     visibleToViewers: status === 'aprobado',

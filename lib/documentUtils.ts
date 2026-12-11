@@ -45,6 +45,7 @@ export function resolveDocumentImageUrl(url: string | null | undefined, forceRef
 
   return clean;
 }
+
 /**
  * Direct Google CDN URL for fast thumbnail display with no-referrer
  */
@@ -66,4 +67,19 @@ export function getOriginalDocumentUrl(url: string | null | undefined): string {
     return `https://drive.google.com/file/d/${driveId}/view?usp=sharing`;
   }
   return clean;
+}
+
+/**
+ * Helper to check if a document URL represents a PDF file
+ */
+export function isPdfDocument(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const clean = url.toLowerCase().trim();
+
+  // Check direct extension or data URL mime type
+  if (clean.includes('.pdf') || clean.startsWith('data:application/pdf')) {
+    return true;
+  }
+
+  return false;
 }

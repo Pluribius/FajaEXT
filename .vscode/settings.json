@@ -1,3 +1,17 @@
 {
-    "editor.inlineSuggest.edits.allowCodeShifting": "always"
+    "editor.inlineSuggest.edits.allowCodeShifting": "never",
+    "editor.acceptSuggestionOnCommitCharacter": false,
+    "editor.acceptSuggestionOnEnter": "off",
+    "editor.inlineSuggest.edits.renderSideBySide": "never",
+    "editor.inlineSuggest.enabled": false,
+    "editor.inlineSuggest.edits.showLongDistanceHint": false,
+    "telemetry.feedback.enabled": false,
+    "editor.experimentalGpuAcceleration": "on",
+    "terminal.integrated.suggest.inlineSuggestion": "off",
+    "terminal.integrated.suggest.quickSuggestions": {
+        "commands": "on",
+        "arguments": "on",
+        "unknown": "off"
+    },
+    "intelliphp.inlineSuggestionsEnabled": false
 }

@@ -53,9 +53,13 @@ export const PortalInfoTable = ({ currentUser, idPrefix, isLocked, onSave }: any
                     {isEditing ? (
                         <select value={form.company} onChange={e => setForm({ ...form, company: e.target.value })} className="border p-1 text-sm rounded">
                             <option value="">Seleccione...</option>
-                            <option value="Sincor">Sincor</option>
-                            <option value="Petrozuata">Petrozuata</option>
                             <option value="Ameriven">Ameriven</option>
+                            <option value="Petrozuata">Petrozuata</option>
+                            <option value="Otepi">Otepi</option>
+                            <option value="Sincor">Sincor</option>
+                            <option value="Costa Norte">Costa Norte</option>
+                            <option value="Cerro Negro">Cerro Negro</option>
+                            <option value="Apoyoman">Apoyoman</option>
                             <option value="Otros">Otros</option>
                         </select>
                     ) : <span className="text-sm font-bold">{currentUser.company || 'No registrada'}</span>}

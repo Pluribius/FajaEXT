@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Lock, Upload, ExternalLink } from 'lucide-react';
+import { Lock, Upload, ExternalLink, FileText } from 'lucide-react';
 import { DocumentImage } from '@/lib/DocumentImage';
-import { getOriginalDocumentUrl } from '@/lib/documentUtils';
+import { getOriginalDocumentUrl, isPdfDocument } from '@/lib/documentUtils';
 
 export const PortalDocuments = ({ currentUser, isUploading, uploadMsg, onUpload, docRef, workProofRef }: any) => {
     const [tab, setTab] = useState<'id' | 'work_proof'>('id');
     const isLocked = currentUser.status === 'aprobado';
     const url = tab === 'id' ? currentUser.idPhotoUrl : currentUser.workProofUrl;
+    const isPdf = isPdfDocument(url);
 
     return (
         <div className="bg-white rounded-2xl p-6 shadow-lg border border-white/10 text-[#0e1b29]">
@@ -23,16 +24,34 @@ export const PortalDocuments = ({ currentUser, isUploading, uploadMsg, onUpload,
             <div className="relative w-full h-48 bg-slate-50 rounded-xl mb-4 border flex items-center justify-center overflow-hidden group">
                 {url ? (
                     <>
-                        <DocumentImage src={url} alt="Documento" objectFit="contain" />
-                        <div className="absolute inset-0 bg-[#0e1b29]/40 opacity-0 group-hover:opacity-100 flex items-center justify-center">
-                            <a href={getOriginalDocumentUrl(url)} target="_blank" className="px-3 py-1.5 bg-white text-[#0e1b29] rounded-lg text-xs font-bold flex items-center gap-1"><ExternalLink className="w-3 h-3" /> Ver Original</a>
+                        {isPdf ? (
+                            <div className="flex flex-col items-center justify-center text-slate-400">
+                                <FileText className="w-12 h-12 mb-2 text-red-500/80" />
+                                <span className="text-sm font-bold text-slate-600">Documento PDF</span>
+                                <span className="text-xs text-slate-400 mt-1">Abre el archivo para visualizarlo</span>
+                            </div>
+                        ) : (
+                            <DocumentImage
+                                key={url} // Force re-render on URL change
+                                src={url}
+                                alt="Documento"
+                                objectFit="contain"
+                            />
+                        )}
+
+                        <div className="absolute inset-0 bg-[#0e1b29]/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity backdrop-blur-sm">
+                            <a href={getOriginalDocumentUrl(url)} target="_blank" rel="noreferrer" className="px-3 py-1.5 bg-white text-[#0e1b29] rounded-lg text-xs font-bold flex items-center gap-1 shadow-lg">
+                                <ExternalLink className="w-3 h-3" /> Ver Original
+                            </a>
                         </div>
                     </>
-                ) : <span className="text-sm text-slate-400">No cargado</span>}
+                ) : (
+                    <span className="text-sm text-slate-400">No cargado</span>
+                )}
             </div>
 
             <div className="flex flex-col gap-2">
-                <input type="file" ref={tab === 'id' ? docRef : workProofRef} onChange={(e) => onUpload(e, tab)} className="hidden" accept="image/*" />
+                <input type="file" ref={tab === 'id' ? docRef : workProofRef} onChange={(e) => onUpload(e, tab)} className="hidden" accept="image/*,application/pdf" />
                 <button
                     onClick={() => (tab === 'id' ? docRef : workProofRef).current?.click()}
                     disabled={isUploading || isLocked}

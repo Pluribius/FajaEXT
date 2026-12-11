@@ -215,7 +215,6 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, []);
 
-  // FIXED: Added the missing closing brace and set empty dependency array to prevent infinite loop
   useEffect(() => {
     refreshSupabaseUsers();
 
@@ -223,7 +222,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       .channel('realtime_profiles')
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'users_info' }, // Changed from 'profiles' to 'users_info'
+        { event: '*', schema: 'public', table: 'users_info' },
         (payload) => {
           if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
             const updated = profileToAppUser(payload.new as SupabaseProfile);
@@ -312,7 +311,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       authListener?.subscription.unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // <--- Empty array prevents the infinite fetch loop
+  }, []);
 
   const openAuthModal = (tab: 'login' | 'register' = 'login') => {
     setAuthModalTab(tab);
@@ -417,6 +416,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
               id_number: payload.idNumber.trim(),
               id_type: payload.idType !== undefined ? payload.idType : true,
               id_photo_url: payload.idPhotoUrl,
+              work_proof_url: payload.workProofUrl,
+              company: payload.company,
               role: 'client',
             },
           },
@@ -442,6 +443,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         idNumber: payload.idNumber,
         idType: payload.idType !== undefined ? payload.idType : true,
         idPhotoUrl: payload.idPhotoUrl,
+        workProofUrl: payload.workProofUrl,
+        company: payload.company,
         verificationStatus: 'pending',
       });
     } catch (upsertErr) {
@@ -552,7 +555,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         role: finalUpdates.role,
         batchId: finalUpdates.batchId,
         idPhotoUrl: finalUpdates.idPhotoUrl,
-        company: finalUpdates.company // Added company update
+        workProofUrl: finalUpdates.workProofUrl, // <--- ADDED THIS
+        company: finalUpdates.company
       });
     }
   };
