@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { CreditCard, FileCheck, Users, X } from 'lucide-react';
+import { Users, FileCheck, CreditCard, ChevronRight, CheckSquare } from 'lucide-react';
 import { useApp } from '@/components/auth/AppContext';
 import { AppUser, PaymentBatch } from '@/lib/types';
 import { UserManagementTab } from '@/components/listing/UserManagementTab';
@@ -13,188 +13,160 @@ import { ReviewDocModal } from '@/components/listing/ReviewDocModal';
 
 export default function ListingPage() {
   const {
-    currentUser,
-    isSupabaseLoading,
-    users,
-    refreshSupabaseUsers,
-    updateUser,
-    deleteUser,
-    bulkDeleteUsers,
-    toggleViewerVisibility,
-    reviewUserStatus,
-    bulkReviewUserStatus,
-    bulkToggleViewerVisibility,
-    forceReloadUserPictures,
+    currentUser, isSupabaseLoading, users, refreshSupabaseUsers, updateUser,
+    deleteUser, bulkDeleteUsers, toggleViewerVisibility, reviewUserStatus,
+    bulkReviewUserStatus, bulkToggleViewerVisibility, forceReloadUserPictures,
   } = useApp();
 
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'usuarios' | 'revision' | 'transferencias'>('usuarios');
+  // Renamed tabs to match the Workflow Diagram
+  const [activeTab, setActiveTab] = useState<'registro' | 'validacion' | 'pago'>('registro');
   const [editingUser, setEditingUser] = useState<AppUser | null>(null);
   const [reviewingUser, setReviewingUser] = useState<AppUser | null>(null);
   const [batches, setBatches] = useState<PaymentBatch[]>([]);
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const [targetBatchId, setTargetBatchId] = useState<string>('');
 
   useEffect(() => {
     fetch('/api/admin/payment-batches', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (json && Array.isArray(json.batches)) {
-          setBatches(json.batches);
-          const open = json.batches.find((b: PaymentBatch) => b.status === 'open');
-          if (open) setTargetBatchId(open.id);
-        }
-      })
+      .then((json) => { if (json && Array.isArray(json.batches)) setBatches(json.batches); })
       .catch(() => { });
   }, []);
 
-  const handleAssignBatch = async () => {
-    if (!targetBatchId || selectedUserIds.length === 0) return;
-    await Promise.all(selectedUserIds.map((id) => updateUser(id, { batchId: targetBatchId })));
-  };
-
-  const handleRemoveBatch = async () => {
-    if (selectedUserIds.length === 0) return;
-    await Promise.all(selectedUserIds.map((id) => updateUser(id, { batchId: undefined })));
-  };
-
   useEffect(() => {
     if (!isSupabaseLoading) {
-      if (!currentUser) {
-        router.replace('/home');
-      } else if (currentUser.role === 'viewer') {
-        router.replace('/export');
-      } else if (currentUser.role === 'client') {
-        router.replace('/user');
-      }
+      if (!currentUser) router.replace('/home');
+      else if (currentUser.role === 'viewer') router.replace('/export');
+      else if (currentUser.role === 'client') router.replace('/user');
     }
   }, [currentUser, isSupabaseLoading, router]);
 
   useEffect(() => {
-    if (currentUser?.role === 'admin') {
-      refreshSupabaseUsers();
-    }
+    if (currentUser?.role === 'admin') refreshSupabaseUsers();
   }, [currentUser, refreshSupabaseUsers]);
 
-  if (!currentUser || currentUser.role !== 'admin') {
-    return (
-      <div className="min-h-screen flex-1 flex items-center justify-center bg-[#030a13] text-slate-300">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-4 border-[#d9251d] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs uppercase font-bold tracking-widest text-slate-400">
-            Cargando Gestión de Usuarios...
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (!currentUser || currentUser.role !== 'admin') return null;
 
+  // Workflow Counts
   const pendingReviews = users.filter((u) => u.status === 'pendiente').length;
-
-  const handleSaveEditUser = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingUser) return;
-
-    updateUser(editingUser.id, {
-      fullName: editingUser.fullName,
-      email: editingUser.email,
-      phone: editingUser.phone,
-      idNumber: editingUser.idNumber,
-      idType: editingUser.idType,
-      role: editingUser.role,
-      status: editingUser.status,
-      visibleToViewers: editingUser.visibleToViewers,
-      notes: editingUser.notes,
-      idPhotoUrl: editingUser.idPhotoUrl,
-    });
-    setEditingUser(null);
-  };
+  const readyForPayment = users.filter((u) => u.status === 'aprobado' && u.payment_state !== 'approved').length;
 
   return (
-    <div className="w-full min-h-screen flex flex-col overflow-x-clip bg-slate-200">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 py-4 sm:py-6 flex-1 w-full">
-        {/* Tab Selection (Equally Distributed) */}
-        <div className="w-full bg-[#0e1b29] text-white rounded-xl sm:rounded-2xl p-2 sm:p-2.5 shadow-xl border-b-4 border-violet-600 mb-5 grid grid-cols-1 sm:grid-cols-3 gap-2">
+    <div className="min-h-screen bg-[#0e1b29] text-white font-sans pb-20">
+
+      {/* HERO SECTION */}
+      <div className="relative w-full h-[280px] overflow-hidden">
+        <img src="/images/HAMACA.jpg" alt="Hero" className="absolute inset-0 w-full h-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0e1b29] via-[#0e1b29]/70 to-black/30"></div>
+
+        <div className="relative z-10 max-w-[1440px] mx-auto px-4 sm:px-6 pt-16">
+          <div className="text-xs font-bold text-white/60 uppercase tracking-widest mb-2 flex items-center gap-2">
+            Admin Panel <ChevronRight className="w-3 h-3" /> Flujo de Expedientes
+          </div>
+          <h1 className="text-4xl font-black tracking-tight text-white mb-2 drop-shadow-md">
+            Gestión de Censos.
+          </h1>
+          <p className="text-xl text-white/80 font-medium tracking-tight drop-shadow-sm">
+            Sigue el proceso de validación, pago y exportación paso a paso.
+          </p>
+        </div>
+        <div className="absolute bottom-0 left-0 w-full h-24 bg-gradient-to-t from-[#0e1b29] to-transparent z-10 pointer-events-none"></div>
+      </div>
+
+      <main className="relative z-20 max-w-[1440px] mx-auto px-4 sm:px-6 -mt-8">
+
+        {/* WORKFLOW TABS */}
+        <div className="bg-white rounded-2xl p-2 shadow-lg border border-white/10 mb-6 flex flex-col md:flex-row gap-2">
           <button
-            type="button"
-            onClick={() => setActiveTab('usuarios')}
-            className={`min-h-[40px] md:min-h-[36px] py-2 px-4 text-xs sm:text-sm font-bold uppercase tracking-wider rounded-lg transition-all flex items-center justify-center sm:justify-start gap-2 whitespace-nowrap cursor-pointer tabular-nums ${activeTab === 'usuarios'
-              ? 'bg-violet-600 text-white shadow-md'
-              : 'bg-[#152538] text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700/50'
+            onClick={() => setActiveTab('registro')}
+            className={`flex-1 min-h-[48px] px-4 py-2 text-xs font-bold uppercase rounded-xl transition-all flex items-center justify-center gap-2 ${activeTab === 'registro' ? 'bg-[#0e1b29] text-white shadow-md' : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
               }`}
           >
-            <Users className="w-4 h-4 shrink-0" />
-            <span>Gestión y Filtrado de Usuarios ({users.length})</span>
+            <Users className="w-4 h-4" />
+            <span>1. Registro General</span>
           </button>
 
           <button
-            type="button"
-            onClick={() => setActiveTab('revision')}
-            className={`min-h-[40px] md:min-h-[36px] py-2 px-4 text-xs sm:text-sm font-bold uppercase tracking-wider rounded-lg transition-all flex items-center justify-center sm:justify-start gap-2 whitespace-nowrap cursor-pointer tabular-nums ${activeTab === 'revision'
-              ? 'bg-violet-600 text-white shadow-md'
-              : 'bg-[#152538] text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700/50'
+            onClick={() => setActiveTab('validacion')}
+            className={`flex-1 min-h-[48px] px-4 py-2 text-xs font-bold uppercase rounded-xl transition-all flex items-center justify-center gap-2 ${activeTab === 'validacion' ? 'bg-[#0e1b29] text-white shadow-md' : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
               }`}
           >
-            <FileCheck className="w-4 h-4 shrink-0" />
-            <span>Revisar Cédulas en Cola ({pendingReviews})</span>
+            <FileCheck className="w-4 h-4" />
+            <span>2. Validar Documentos ({pendingReviews})</span>
           </button>
 
           <button
-            type="button"
-            onClick={() => setActiveTab('transferencias')}
-            className={`min-h-[40px] md:min-h-[36px] py-2 px-4 text-xs sm:text-sm font-bold uppercase tracking-wider rounded-lg transition-all flex items-center justify-center sm:justify-start gap-2 whitespace-nowrap cursor-pointer tabular-nums ${activeTab === 'transferencias'
-              ? 'bg-violet-600 text-white shadow-md'
-              : 'bg-[#152538] text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700/50'
+            onClick={() => setActiveTab('pago')}
+            className={`flex-1 min-h-[48px] px-4 py-2 text-xs font-bold uppercase rounded-xl transition-all flex items-center justify-center gap-2 ${activeTab === 'pago' ? 'bg-[#0e1b29] text-white shadow-md' : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
               }`}
           >
-            <CreditCard className="w-4 h-4 shrink-0" />
-            <span>Transferencias</span>
+            <CreditCard className="w-4 h-4" />
+            <span>3. Cancelación de Pago ({readyForPayment})</span>
+          </button>
+
+          <button
+            onClick={() => router.push('/export')}
+            className="flex-1 min-h-[48px] px-4 py-2 text-xs font-bold uppercase rounded-xl transition-all flex items-center justify-center gap-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
+          >
+            <CheckSquare className="w-4 h-4" />
+            <span>4. Exportar / Cierre</span>
           </button>
         </div>
 
-        {/* Tab Content */}
-        {activeTab === 'usuarios' && (
-          <UserManagementTab
-            users={users}
-            setEditingUser={setEditingUser}
-            deleteUser={deleteUser}
-            bulkDeleteUsers={bulkDeleteUsers}
-            toggleViewerVisibility={toggleViewerVisibility}
-            reviewUserStatus={reviewUserStatus}
-            bulkReviewUserStatus={bulkReviewUserStatus}
-            bulkToggleViewerVisibility={bulkToggleViewerVisibility}
-            forceReloadUserPictures={forceReloadUserPictures}
-            onSelectUserForReview={setReviewingUser}
-            batches={batches}
-            onAssignBatch={async (ids, batchId) => {
-              await Promise.all(ids.map((id) => updateUser(id, { batchId })));
-            }}
-            onRemoveBatch={async (ids) => {
-              await Promise.all(ids.map((id) => updateUser(id, { batchId: undefined })));
-            }}
-          />
-        )}
+        {/* TAB CONTENT */}
+        <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-lg border border-white/10 text-[#0e1b29]">
 
-        {activeTab === 'revision' && (
-          <DocumentReviewTab
-            users={users}
-            reviewUserStatus={reviewUserStatus}
-            bulkReviewUserStatus={bulkReviewUserStatus}
-            forceReloadUserPictures={forceReloadUserPictures}
-          />
-        )}
+          {/* Step 1: Registro (General Management) */}
+          {activeTab === 'registro' && (
+            <UserManagementTab
+              users={users}
+              setEditingUser={setEditingUser}
+              deleteUser={deleteUser}
+              bulkDeleteUsers={bulkDeleteUsers}
+              toggleViewerVisibility={toggleViewerVisibility}
+              reviewUserStatus={reviewUserStatus}
+              bulkReviewUserStatus={bulkReviewUserStatus}
+              bulkToggleViewerVisibility={bulkToggleViewerVisibility}
+              forceReloadUserPictures={forceReloadUserPictures}
+              onSelectUserForReview={setReviewingUser}
+              batches={batches}
+              onAssignBatch={async (ids, batchId) => {
+                await Promise.all(ids.map(id => updateUser(id, { batchId })));
+              }}
+              onRemoveBatch={async (ids) => {
+                await Promise.all(ids.map(id => updateUser(id, { batchId: undefined })));
+              }}
+            />
+          )}
 
-        {activeTab === 'transferencias' && (
-          <TransfersTab users={users} adminId={currentUser.id} />
-        )}
-      </div>
+          {/* Step 2: Validación (Document Review) */}
+          {activeTab === 'validacion' && (
+            <DocumentReviewTab
+              users={users}
+              reviewUserStatus={reviewUserStatus}
+              bulkReviewUserStatus={bulkReviewUserStatus}
+              forceReloadUserPictures={forceReloadUserPictures}
+            />
+          )}
 
-      {/* Listing Modals */}
+          {/* Step 3: Pago (Fee Management) */}
+          {activeTab === 'pago' && (
+            <TransfersTab users={users} adminId={currentUser.id} />
+          )}
+        </div>
+      </main>
+
+      {/* Modals */}
       {editingUser && (
         <EditUserModal
           editingUser={editingUser}
           setEditingUser={setEditingUser}
-          onSave={handleSaveEditUser}
+          onSave={(e) => {
+            e.preventDefault();
+            if (editingUser) {
+              updateUser(editingUser.id, editingUser);
+              setEditingUser(null);
+            }
+          }}
         />
       )}
 

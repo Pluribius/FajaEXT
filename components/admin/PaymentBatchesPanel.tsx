@@ -166,7 +166,7 @@ export const PaymentBatchesPanel: React.FC<PaymentBatchesPanelProps> = ({
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-4 text-slate-900">
+    <div className="bg-white rounded-2xl p-6 shadow-lg border border-white/10 space-y-4 text-[#0e1b29]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">

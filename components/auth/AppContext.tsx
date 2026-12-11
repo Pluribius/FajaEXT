@@ -538,15 +538,18 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     });
   };
 
-  const updateUser = (id: string, updates: Partial<AppUser>) => {
+  const updateUser = async (id: string, updates: Partial<AppUser>) => {
     const finalUpdates = { ...updates, ...(updates.status === 'aprobado' && updates.visibleToViewers === undefined ? { visibleToViewers: true } : {}) };
     const updated = users.map((u) => (u.id === id ? { ...u, ...finalUpdates } : u));
     saveUsers(updated);
     if (currentUser?.id === id) saveCurrentUser({ ...currentUser, ...finalUpdates });
 
     if (id.includes('-') && id.length > 20) {
-      if (finalUpdates.status) updateVerificationInSupabase(id, finalUpdates.status, finalUpdates.batchId);
-      updateUserInSupabase(id, {
+      if (finalUpdates.status) {
+        await updateVerificationInSupabase(id, finalUpdates.status, finalUpdates.batchId);
+      }
+
+      await updateUserInSupabase(id, {
         fullName: finalUpdates.fullName,
         email: finalUpdates.email,
         phone: finalUpdates.phone,
@@ -555,7 +558,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         role: finalUpdates.role,
         batchId: finalUpdates.batchId,
         idPhotoUrl: finalUpdates.idPhotoUrl,
-        workProofUrl: finalUpdates.workProofUrl, // <--- ADDED THIS
+        workProofUrl: finalUpdates.workProofUrl,
         company: finalUpdates.company
       });
     }
@@ -599,8 +602,15 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const bulkReviewUserStatus = async (ids: string[], status: VerificationStatus, notes?: string) => {
-    const isApproved = status === 'aprobado';
-    const updated = users.map((u) => ids.includes(u.id) ? { ...u, status, visibleToViewers: isApproved ? true : u.visibleToViewers, verifiedAt: isApproved ? new Date().toISOString().split('T')[0] : u.verifiedAt, notes: notes !== undefined ? notes : u.notes } : u);
+    const updated = users.map((u) => ids.includes(u.id) ? {
+      ...u,
+      status,
+      // REMOVED: visibleToViewers: isApproved ? true : u.visibleToViewers,
+      // Keep the existing visibility unless explicitly changed
+      verifiedAt: status === 'aprobado' ? new Date().toISOString().split('T')[0] : u.verifiedAt,
+      notes: notes !== undefined ? notes : u.notes
+    } : u);
+
     saveUsers(updated);
     const uuidIds = ids.filter((id) => id.includes('-') && id.length > 20);
     if (uuidIds.length > 0) await bulkUpdateVerificationInSupabase(uuidIds, status);

@@ -22,14 +22,14 @@ export const IncomeGraph: React.FC = () => {
           );
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const totalUsd = confirmedCount * 30;
   const pendingUsd = pendingCount * 30;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between space-y-4 text-slate-900 h-full">
+    <div className="bg-white rounded-2xl p-6 shadow-lg border border-white/10 flex flex-col justify-between h-full text-[#0e1b29]">
       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
         <div>
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">

@@ -47,99 +47,135 @@ export const UserSecurityForms: React.FC<UserSecurityFormsProps> = ({
   isSubmittingPassword,
   passwordMsg,
 }) => {
+  // Shared overlay classes
+  const overlayClasses = "fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200";
+
+  // Shared modal container classes (responsive width, max-height, rounded corners)
+  const modalClasses = "bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col border border-slate-200 my-8 animate-in zoom-in-95 duration-200";
+
+  // Shared header classes
+  const headerClasses = "flex items-center justify-between p-4 border-b border-slate-200 bg-slate-50 rounded-t-2xl";
+
   return (
     <>
       {isEditingEmail && (
-        <div className="bg-white border border-[#00439c]/40 rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-200">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#00439c]">
-              Actualizar Dirección de Correo Electrónico
-            </span>
-            <button
-              type="button"
-              onClick={onCloseEmail}
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[#3a4c60] hover:text-[#0c141d] cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+        <div className={overlayClasses} onClick={onCloseEmail}>
+          <div className={modalClasses} onClick={(e) => e.stopPropagation()}>
+            <div className={headerClasses}>
+              <span className="text-sm font-bold text-slate-800">
+                Actualizar Correo Electrónico
+              </span>
+              <button
+                type="button"
+                onClick={onCloseEmail}
+                className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 flex flex-col gap-4">
+              <form onSubmit={onSubmitEmail} className="flex flex-col gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Nuevo Correo</label>
+                  <input
+                    type="email"
+                    placeholder={currentEmail}
+                    value={newEmail}
+                    onChange={(e) => onNewEmailChange(e.target.value)}
+                    className="w-full min-h-[44px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#00439c]"
+                    required
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSubmittingEmail}
+                  className="w-full min-h-[44px] bg-[#00439c] hover:bg-[#00337a] text-white font-bold text-sm uppercase tracking-wider rounded-xl transition-colors disabled:opacity-50"
+                >
+                  {isSubmittingEmail ? 'Guardando...' : 'Guardar Nuevo Correo'}
+                </button>
+              </form>
+
+              <div className="pt-4 border-t border-slate-200 flex flex-col gap-2">
+                <p className="text-xs text-slate-500">
+                  ¿No recibiste el correo de confirmación?
+                </p>
+                <button
+                  type="button"
+                  onClick={onResendEmail}
+                  disabled={resendCooldown > 0 || isSubmittingEmail}
+                  className="w-full min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs uppercase rounded-xl border border-slate-300 transition-colors disabled:opacity-50"
+                >
+                  {resendCooldown > 0 ? `Reenviar en ${resendCooldown}s` : 'Reenviar Confirmación'}
+                </button>
+              </div>
+
+              {emailMsg && (
+                <p className={`text-sm mt-2 font-semibold text-center ${emailMsg.success ? 'text-emerald-600' : 'text-red-600'}`}>
+                  {emailMsg.text}
+                </p>
+              )}
+            </div>
           </div>
-          <form onSubmit={onSubmitEmail} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <input
-              type="email"
-              placeholder={currentEmail}
-              value={newEmail}
-              onChange={(e) => onNewEmailChange(e.target.value)}
-              className="flex-1 min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-[#0c141d] focus:outline-none focus:ring-2 focus:ring-[#00439c] font-mono"
-              required
-            />
-            <button
-              type="submit"
-              disabled={isSubmittingEmail}
-              className="min-h-[40px] px-4 py-2 bg-[#00439c] hover:bg-[#00337a] text-white font-bold text-xs uppercase tracking-wider rounded-lg transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
-            >
-              {isSubmittingEmail ? 'Guardando...' : 'Guardar Nuevo Correo'}
-            </button>
-            <button
-              type="button"
-              onClick={onResendEmail}
-              disabled={resendCooldown > 0 || isSubmittingEmail}
-              className="min-h-[40px] px-3 py-2 font-bold text-xs rounded-lg transition-colors whitespace-nowrap bg-slate-100 hover:bg-slate-200 text-[#0c141d] border border-slate-200 cursor-pointer disabled:opacity-50"
-            >
-              {resendCooldown > 0 ? `Reenviar en ${resendCooldown}s` : 'Reenviar Confirmación'}
-            </button>
-          </form>
-          {emailMsg && (
-            <p className={`text-xs mt-2 font-semibold ${emailMsg.success ? 'text-emerald-700' : 'text-[#e60000]'}`}>
-              {emailMsg.text}
-            </p>
-          )}
         </div>
       )}
 
       {isEditingPassword && (
-        <div className="bg-white border border-[#00439c]/40 rounded-xl p-4 shadow-sm">
-          <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-200">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#00439c]">
-              Cambiar Contraseña de Acceso
-            </span>
-            <button
-              type="button"
-              onClick={onClosePassword}
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[#3a4c60] hover:text-[#0c141d] cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+        <div className={overlayClasses} onClick={onClosePassword}>
+          <div className={modalClasses} onClick={(e) => e.stopPropagation()}>
+            <div className={headerClasses}>
+              <span className="text-sm font-bold text-slate-800">
+                Cambiar Contraseña
+              </span>
+              <button
+                type="button"
+                onClick={onClosePassword}
+                className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 flex flex-col gap-4">
+              <form onSubmit={onSubmitPassword} className="flex flex-col gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Nueva Contraseña</label>
+                  <input
+                    type="password"
+                    placeholder="Mínimo 6 caracteres"
+                    value={newPassword}
+                    onChange={(e) => onNewPasswordChange(e.target.value)}
+                    className="w-full min-h-[44px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#00439c]"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Confirmar Contraseña</label>
+                  <input
+                    type="password"
+                    placeholder="Repite la contraseña"
+                    value={confirmPassword}
+                    onChange={(e) => onConfirmPasswordChange(e.target.value)}
+                    className="w-full min-h-[44px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#00439c]"
+                    required
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSubmittingPassword}
+                  className="w-full min-h-[44px] mt-2 bg-[#00439c] hover:bg-[#00337a] text-white font-bold text-sm uppercase tracking-wider rounded-xl transition-colors disabled:opacity-50"
+                >
+                  {isSubmittingPassword ? 'Actualizando...' : 'Actualizar Contraseña'}
+                </button>
+              </form>
+
+              {passwordMsg && (
+                <p className={`text-sm mt-2 font-semibold text-center ${passwordMsg.success ? 'text-emerald-600' : 'text-red-600'}`}>
+                  {passwordMsg.text}
+                </p>
+              )}
+            </div>
           </div>
-          <form onSubmit={onSubmitPassword} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <input
-              type="password"
-              placeholder="Nueva contraseña (mín. 6)"
-              value={newPassword}
-              onChange={(e) => onNewPasswordChange(e.target.value)}
-              className="min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-[#0c141d]"
-              required
-            />
-            <input
-              type="password"
-              placeholder="Confirmar contraseña"
-              value={confirmPassword}
-              onChange={(e) => onConfirmPasswordChange(e.target.value)}
-              className="min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-[#0c141d]"
-              required
-            />
-            <button
-              type="submit"
-              disabled={isSubmittingPassword}
-              className="min-h-[40px] px-4 py-2 bg-[#00439c] hover:bg-[#00337a] text-white font-bold text-xs uppercase tracking-wider rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {isSubmittingPassword ? 'Actualizando...' : 'Actualizar Contraseña'}
-            </button>
-          </form>
-          {passwordMsg && (
-            <p className={`text-xs mt-2 font-semibold ${passwordMsg.success ? 'text-emerald-700' : 'text-[#e60000]'}`}>
-              {passwordMsg.text}
-            </p>
-          )}
         </div>
       )}
     </>

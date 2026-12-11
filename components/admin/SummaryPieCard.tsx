@@ -161,7 +161,7 @@ export const SummaryPieCard: React.FC<SummaryPieCardProps> = ({
         (mode === 'status' ? slices[0] : slices[0]);
 
     return (
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-sm text-slate-900 flex flex-col justify-between h-full">
+        <div className="bg-white rounded-2xl p-6 shadow-lg border border-white/10 flex flex-col justify-between h-full text-[#0e1b29]">
             {/* Header + Mode Switcher */}
             <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
@@ -184,8 +184,8 @@ export const SummaryPieCard: React.FC<SummaryPieCardProps> = ({
                             setHoveredId(null);
                         }}
                         className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${mode === 'status'
-                                ? 'bg-white text-slate-900 shadow-2xs'
-                                : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
                             }`}
                     >
                         Estatus
@@ -197,8 +197,8 @@ export const SummaryPieCard: React.FC<SummaryPieCardProps> = ({
                             setHoveredId(null);
                         }}
                         className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${mode === 'document'
-                                ? 'bg-white text-slate-900 shadow-2xs'
-                                : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
                             }`}
                     >
                         Doc

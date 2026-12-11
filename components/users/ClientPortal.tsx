@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '@/components/auth/AppContext';
 import { SupportTicket, getUserUID } from '@/lib/types';
-import { supabase } from '@/lib/supabase'; // Added to fetch batch info
+import { supabase } from '@/lib/supabase';
 
 // Component Imports
 import { PortalHero } from './PortalHero';
@@ -13,7 +13,6 @@ import { PortalDocuments } from './PortalDocuments';
 import { PortalPayment } from './PortalPayment';
 import { PortalActions } from './PortalActions';
 
-// Missing files from your folder - make sure these exist!
 import { UserSecurityForms } from './UserSecurityForms';
 import { UserTicketsTab } from './UserTicketsTab';
 import { UserDocumentTab } from './UserDocumentTab';
@@ -27,7 +26,7 @@ export const ClientPortal = () => {
     const { currentUser, news, tickets, createTicket, updateUser, refreshSupabaseUsers } = useApp();
 
     // ==========================================
-    // 1. ALL HOOKS DECLARED AT THE TOP
+    // 1. ALL HOOKS
     // ==========================================
     const [mounted, setMounted] = useState(false);
 
@@ -47,7 +46,7 @@ export const ClientPortal = () => {
     const [batchInfo, setBatchInfo] = useState<{ name: string; status: string } | null>(null);
 
     // ==========================================
-    // 2. ALL EFFECTS
+    // 2. EFFECTS
     // ==========================================
     useEffect(() => {
         setMounted(true);
@@ -74,8 +73,6 @@ export const ClientPortal = () => {
     // ==========================================
     // 4. LOGIC & HANDLERS
     // ==========================================
-
-    // Progress Logic
     const step1Complete = Boolean(currentUser.idNumber && currentUser.email);
     const step2Complete = currentUser.status === 'aprobado';
     const paymentState = currentUser.payment_state;
@@ -83,7 +80,6 @@ export const ClientPortal = () => {
     const step4Complete = Boolean(currentUser.export_status);
     const idPrefix = currentUser.idType === false ? 'E' : 'V';
 
-    // Document Upload Handler
     const handleDocUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'id' | 'work_proof') => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -115,7 +111,7 @@ export const ClientPortal = () => {
         reader.readAsDataURL(file);
     };
 
-    // Payment Upload Handler
+    // FIXED: The payment handler now only accepts metadata
     const handlePaymentUpload = async (metadata: {
         referenceCode: string;
         method: 'pago_movil' | 'zelle';
@@ -128,7 +124,12 @@ export const ClientPortal = () => {
             const res = await fetch('/api/payment', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userId: currentUser.id, ...metadata })
+                body: JSON.stringify({
+                    userId: currentUser.id,
+                    userEmail: currentUser.email,
+                    fullName: currentUser.fullName,
+                    ...metadata // <--- This spread is correct, but it includes paymentDate
+                })
             });
 
             const json = await res.json();
@@ -145,9 +146,6 @@ export const ClientPortal = () => {
         }
     };
 
-    // ==========================================
-    // 5. RENDER
-    // ==========================================
     return (
         <div className="min-h-screen bg-[#0e1b29] text-white font-sans pb-20">
             <PortalHero
@@ -177,7 +175,7 @@ export const ClientPortal = () => {
                         <PortalPayment
                             currentUser={currentUser}
                             step3Complete={step3Complete}
-                            onUpload={handlePaymentUpload}
+                            onUpload={handlePaymentUpload} // Passing the fixed handler
                         />
                     </div>
 

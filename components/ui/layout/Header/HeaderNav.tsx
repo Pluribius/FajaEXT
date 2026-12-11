@@ -33,6 +33,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
     const pathname = usePathname();
     const { users, tickets } = useApp();
 
+    // Landing Page Navigation
     if (isLandingRoute(pathname, activeView)) {
         return (
             <nav className="hidden lg:flex items-center gap-7 text-xs font-bold uppercase tracking-wider">
@@ -40,7 +41,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                     <a
                         key={anchor.href}
                         href={anchor.href}
-                        className={`transition-colors hover:text-[#d9251d] ${scrolled ? 'text-slate-700' : 'text-white/90'
+                        className={`transition-colors hover:text-[#d9251d] ${scrolled ? 'text-slate-800' : 'text-slate-600'
                             }`}
                     >
                         {anchor.label}
@@ -52,6 +53,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
 
     if (!currentUser) return null;
 
+    // Admin Navigation
     if (currentUser.role === 'admin') {
         const pendingReviews = users.filter((u) => u.status === 'pendiente').length;
         const pendingTickets = tickets.filter((t) => t.status !== 'Resuelto').length;
@@ -59,8 +61,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
 
         return (
             <div className="hidden xl:flex items-center gap-1.5 shrink-0">
-                <div className="flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider pr-2.5 border-r text-indigo-700 dark:text-indigo-300 border-slate-300 dark:border-slate-700">
-                    <ShieldAlert className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <div className="flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider pr-2.5 border-r text-indigo-700 border-slate-300">
+                    <ShieldAlert className="w-4 h-4 text-indigo-600" />
                     <span>Admin</span>
                 </div>
 
@@ -73,8 +75,8 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                                 key={item.href}
                                 href={item.href}
                                 className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${isActive
-                                    ? 'bg-[#d9251d] text-white shadow-sm'
-                                    : 'text-slate-800 dark:text-slate-100 hover:text-slate-950 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-white/10'
+                                        ? 'bg-[#d9251d] text-white shadow-sm'
+                                        : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
                                     }`}
                             >
                                 {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
@@ -94,6 +96,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
         );
     }
 
+    // Client/Viewer Navigation
     const roleLinks: NavItemConfig[] =
         currentUser.role === 'viewer'
             ? [{ href: '/export', label: 'Exportación & Auditoría' }]
@@ -108,7 +111,9 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
                 <Link
                     key={link.href}
                     href={link.href}
-                    className={`transition-colors ${pathname === link.href ? 'text-[#d9251d]' : 'text-slate-300 hover:text-slate-950'
+                    className={`transition-colors ${pathname === link.href
+                            ? 'text-[#d9251d]'
+                            : 'text-slate-600 hover:text-slate-900'
                         }`}
                 >
                     {link.label}

@@ -73,10 +73,9 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
 
     // --- Handlers ---
     const handleCopyDetails = () => {
-        // Dynamically use the env variables for the copy text
         const text = method === 'local'
-            ? `Pago Móvil\nBanco: ${process.env.NEXT_PUBLIC_BANK_NAME} (${process.env.NEXT_PUBLIC_BANK_CODE})\nTeléfono: ${process.env.NEXT_PUBLIC_BANK_PHONE}\nCédula: ${process.env.NEXT_PUBLIC_BANK_ID}\nMonto: Bs. ${amountVES}\nFecha: ${paymentDate}`
-            : `Zelle\nEmail: ${process.env.NEXT_PUBLIC_ZELLE_EMAIL}\nNombre: ${process.env.NEXT_PUBLIC_ZELLE_NAME}\nMonto: $${amountUSD.toFixed(2)}\nFecha: ${paymentDate}`;
+            ? `Pago Móvil\nBanco: ${process.env.NEXT_PUBLIC_BANK_NAME || 'Banesco'}\nTeléfono: ${process.env.NEXT_PUBLIC_BANK_PHONE || '(0424)-2781828'}\nCédula: ${process.env.NEXT_PUBLIC_BANK_ID || 'V-27.391.500'}\nMonto: Bs. ${amountVES}\nFecha: ${paymentDate}`
+            : `Zelle\nEmail: ${process.env.NEXT_PUBLIC_ZELLE_EMAIL || 'pagos@fajaext.com'}\nNombre: ${process.env.NEXT_PUBLIC_ZELLE_NAME || 'FajaExt Corp'}\nMonto: $${amountUSD.toFixed(2)}\nFecha: ${paymentDate}`;
 
         navigator.clipboard.writeText(text);
         setCopied(true);
@@ -85,6 +84,8 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
 
     const handleSubmit = async () => {
         setErrorMsg(null);
+
+        // ONLY Validate Code and Date
         if (!referenceCode.trim() || referenceCode.length < 4) {
             setErrorMsg('Ingresa un número de referencia válido (mín. 4 caracteres).');
             return;
@@ -115,14 +116,14 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
     };
 
     // --- Render Helpers ---
-    const accentColor = method === 'local' ? 'text-[#00439c]' : 'text-[#6f42c1]';
-    const accentBg = method === 'local' ? 'bg-[#00439c]' : 'bg-[#6f42c1]';
-    const accentBorder = method === 'local' ? 'border-[#00439c]' : 'border-[#6f42c1]';
-    const accentRing = method === 'local' ? 'focus:border-[#00439c]' : 'focus:border-[#6f42c1]';
+    const isZelle = method === 'zelle';
+    const accentColor = isZelle ? 'text-[#6f42c1]' : 'text-[#00439c]';
+    const accentBg = isZelle ? 'bg-[#6f42c1]' : 'bg-[#00439c]';
+    const accentBorder = isZelle ? 'border-[#6f42c1]' : 'border-[#00439c]';
+    const accentRing = isZelle ? 'focus:border-[#6f42c1]' : 'focus:border-[#00439c]';
 
     return (
         <div className="bg-white rounded-2xl p-6 shadow-lg border border-white/10 flex-1 flex flex-col text-[#0e1b29]">
-
             {/* Header */}
             <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest">Datos de Pago</h3>
@@ -176,8 +177,8 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
                         </button>
                     </div>
 
-                    {/* Bank Details Box (Updated with ENV variables) */}
-                    <div className={`rounded-xl p-4 border mb-4 relative ${method === 'local' ? 'bg-blue-50/50 border-blue-100' : 'bg-purple-50/50 border-purple-100'}`}>
+                    {/* Bank Details Box */}
+                    <div className={`rounded-xl p-4 border mb-4 relative ${isZelle ? 'bg-purple-50/50 border-purple-100' : 'bg-blue-50/50 border-blue-100'}`}>
                         <div className="grid grid-cols-2 gap-y-4 gap-x-2 text-sm">
                             {method === 'local' ? (
                                 <>
@@ -185,7 +186,7 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
                                         <p className="text-[10px] text-slate-500 uppercase font-bold mb-0.5">Banco</p>
                                         <p className="font-bold flex items-center gap-1.5">
                                             <Building2 className="w-4 h-4 text-[#00439c]" />
-                                            {process.env.NEXT_PUBLIC_BANK_NAME || 'Banesco'} ({process.env.NEXT_PUBLIC_BANK_CODE || '0134'})
+                                            {process.env.NEXT_PUBLIC_BANK_NAME || 'Banesco'}
                                         </p>
                                     </div>
                                     <div>

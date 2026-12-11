@@ -9,6 +9,7 @@ import { Step2_PersonalData } from './Step2_PersonalData';
 import { Step3_Documents } from './Step3_Documents';
 import { Step4_Password } from './Step4_Password';
 import { Step5_Review } from './Step5_Review';
+import { PartialMatchLock } from './PartialMatchLock'; // <--- Imported
 
 const REG_DRAFT_KEY = 'fajaext_registration_draft_v1';
 
@@ -17,6 +18,7 @@ export const RegisterFlow = () => {
     const [regStage, setRegStage] = useState<number>(0);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isPartialMatch, setIsPartialMatch] = useState(false); // <--- Partial match state
 
     // Form State
     const [email, setEmail] = useState('');
@@ -100,12 +102,21 @@ export const RegisterFlow = () => {
         const idMatch = users.find((u) => u.idNumber.replace(/\D/g, '') === cleanId);
 
         if (emailMatch && idMatch && emailMatch.id === idMatch.id) {
+            // Exact match: prefill and skip to password stage
             setFullName(emailMatch.fullName);
             setPhone(emailMatch.phone || '');
             setIdPhotoUrl(emailMatch.idPhotoUrl || '');
             setRegStage(4);
             return;
         }
+
+        // Partial match: show lock view
+        if (emailMatch || idMatch) {
+            setIsPartialMatch(true);
+            return;
+        }
+
+        // No match: proceed normally
         setRegStage(2);
     };
 
@@ -113,7 +124,6 @@ export const RegisterFlow = () => {
         e.preventDefault();
         setErrorMsg(null);
 
-        // Validations
         if (!fullName || !email || !phone || !idPhotoUrl || !password) return setErrorMsg('Faltan campos requeridos.');
         if (password !== confirmPassword) return setErrorMsg('Las contraseñas no coinciden.');
 
@@ -151,11 +161,10 @@ export const RegisterFlow = () => {
         }
     };
 
-    const isStage0Valid = true; // Add actual validation state if needed
-    const isStage1Valid = email.length > 0 && idNumber.length >= 6;
-    const isStage2Valid = fullName.length > 0 && phone.length > 0;
-    const isStage3Valid = idPhotoUrl.length > 0;
-    const isStage4Valid = password.length >= 6 && password === confirmPassword;
+    // If partial match is detected, render the lock view instead of the wizard
+    if (isPartialMatch) {
+        return <PartialMatchLock onBack={() => setIsPartialMatch(false)} />;
+    }
 
     return (
         <form onSubmit={handleFinalSubmit} className="space-y-4 text-slate-700">
@@ -167,8 +176,17 @@ export const RegisterFlow = () => {
 
             <div className="grid grid-cols-6 gap-1.5 pb-2 border-b border-slate-200">
                 {['EULA', 'ID/Correo', 'Datos', 'Documentos', 'Clave', 'Enviar'].map((label, index) => (
-                    <div key={index} className={`text-center py-1.5 px-1 rounded-lg text-[10px] font-bold uppercase tabular-nums ${regStage === index ? 'bg-[#0e1b29] text-white' : regStage > index ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
-                        {index}. {label}
+                    <div
+                        key={index}
+                        className={`flex flex-col items-center justify-center text-center py-2 px-1 rounded-lg text-[10px] font-bold uppercase tabular-nums transition-colors ${regStage === index
+                            ? 'bg-[#0e1b29] text-white'
+                            : regStage > index
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-slate-100 text-slate-500'
+                            }`}
+                    >
+                        <span>{index}.</span>
+                        <span className="leading-tight mt-0.5">{label}</span>
                     </div>
                 ))}
             </div>
