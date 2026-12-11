@@ -101,9 +101,8 @@ export const DocumentImage = ({
         onLoad={handleLoad}
         onError={handleError}
         style={{ objectFit }}
-        className={`w-full h-full transition-opacity duration-200 ${
-          isLoading ? 'opacity-0' : 'opacity-100'
-        } ${className}`}
+        className={`w-full h-full transition-opacity duration-200 ${isLoading ? 'opacity-0' : 'opacity-100'
+          } ${className}`}
       />
 
       {/* Floating external link button (for Google Drive or external documents) */}

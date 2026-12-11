@@ -21,6 +21,10 @@ export interface AppUser {
   createdAt: string;
   verifiedAt?: string;
   notes?: string;
+
+  // New fields for the Activity Diagram Progress Bar
+  payment_state?: string;
+  export_status?: boolean;
 }
 
 export function formatIdNumber(user: { idNumber?: string; idType?: boolean } | null | undefined): string {
@@ -65,13 +69,13 @@ export interface SupabaseUserInfoJoined {
   verification_status?: {
     id: string;
     status: string;
-    verified_at?: string | null;
-    verified_by?: string | null;
+    export_status?: boolean;
+    company?: string | null;
   } | null;
   payment_status?: {
     id: string;
-    status: string;
-    batch_id?: string | null;
+    payment_state: string; // Added for Step 3
+    batch_id?: string | null; // <-- FIXED: Added this missing field
   } | null;
 }
 
@@ -107,6 +111,9 @@ export function supabaseJoinedToAppUser(row: SupabaseUserInfoJoined): AppUser {
   const batchId = row.payment_status?.batch_id || undefined;
   const idType = row.ID_Type !== undefined ? row.ID_Type : true;
 
+  // 1. EXTRACT COMPANY
+  const company = row.verification_status?.company || undefined;
+
   return {
     id: row.id,
     fullName,
@@ -120,9 +127,15 @@ export function supabaseJoinedToAppUser(row: SupabaseUserInfoJoined): AppUser {
     batchId,
     idType,
     createdAt: row.created_at ? row.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
-    verifiedAt: row.verification_status?.verified_at ? row.verification_status.verified_at.split('T')[0] : undefined,
+    verifiedAt: row.verification_status?.id ? new Date().toISOString().split('T')[0] : undefined,
     notes: batchId ? `Lote asignado: ${batchId}` : undefined,
-  };
+
+    // 2. RETURN COMPANY
+    company: company,
+
+    payment_state: row.payment_status?.payment_state || 'unassigned',
+    export_status: row.verification_status?.export_status || false,
+  } as AppUser;
 }
 
 export function profileToAppUser(profile: SupabaseProfile, defaultRole: UserRole = 'client'): AppUser {
@@ -134,7 +147,6 @@ export function profileToAppUser(profile: SupabaseProfile, defaultRole: UserRole
         ? 'rechazado'
         : 'pendiente';
 
-  // Role detection
   let role: UserRole = defaultRole;
   const emailLower = (profile.email || '').toLowerCase();
   if (emailLower.includes('admin')) {
@@ -161,6 +173,8 @@ export function profileToAppUser(profile: SupabaseProfile, defaultRole: UserRole
     createdAt: profile.created_at ? profile.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
     verifiedAt: profile.verified_at ? profile.verified_at.split('T')[0] : undefined,
     notes: profile.batch_id ? `Lote asignado: ${profile.batch_id}` : undefined,
+    payment_state: (profile as any).payment_state || 'unassigned',
+    export_status: (profile as any).export_status || false,
   };
 }
 
@@ -212,7 +226,7 @@ export interface SupportTicket {
 }
 
 export interface PaymentBatch {
-  id: string; // UUID internal uid
+  id: string;
   name: string;
   status: 'open' | 'closed';
   maxUsers?: number | null;
@@ -239,4 +253,3 @@ export interface NewsPost {
   showAuthor?: boolean;
   sendEmail?: boolean;
 }
-

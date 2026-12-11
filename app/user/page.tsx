@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/components/auth/AppContext';
-import { ClientPortal } from '@/components/portal/ClientPortal';
+import { ClientPortal } from '@/components/users/ClientPortal';
 
 export default function UserPortalPage() {
   const { currentUser, isSupabaseLoading, openAuthModal } = useApp();

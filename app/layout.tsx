@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import { ThemeProvider } from "@/components/ui/layout/ThemeProvider";
 import { AppProvider } from "@/components/auth/AppContext";
-import { IndustrialHeader } from "@/components/ui/layout/header/IndustrialHeader";
+import { IndustrialHeader } from "@/components/ui/layout/Header/IndustrialHeader";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { EmailConfirmationModal } from "@/components/modals/EmailConfirmationModal";
 
@@ -23,25 +22,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" suppressHydrationWarning>
-      <body className={`${inter.variable} antialiased transition-colors duration-250 bg-white dark:bg-[#030a13] text-slate-900 dark:text-slate-100`}>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem={true}
-          disableTransitionOnChange
-        >
-          <AppProvider>
-            <div className="w-full min-h-screen bg-white dark:bg-[#030a13] text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-[#d9251d] selection:text-white overflow-x-clip">
-              <IndustrialHeader />
-              <main className="flex-1 flex flex-col">
-                {children}
-              </main>
-              <AuthModal />
-              <EmailConfirmationModal />
-            </div>
-          </AppProvider>
-        </ThemeProvider>
+    <html lang="es">
+      <body className={`${inter.variable} antialiased bg-white text-slate-900`}>
+        <AppProvider>
+          <div className="w-full min-h-screen bg-white text-slate-900 flex flex-col font-sans selection:bg-[#d9251d] selection:text-white overflow-x-clip">
+            <IndustrialHeader />
+            <main className="flex-1 flex flex-col">
+              {children}
+            </main>
+            <AuthModal />
+            <EmailConfirmationModal />
+          </div>
+        </AppProvider>
       </body>
     </html>
   );

@@ -1,6 +1,23 @@
 import { createClient } from '@supabase/supabase-js';
 import { AppUser, SupabaseProfile, profileToAppUser } from './types';
+export async function updatePaymentReceiptInSupabase(
+  id: string,
+  receiptUrl: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const { error } = await supabase.from('payment_status').upsert({
+      id,
+      receipt_url: receiptUrl,
+      payment_state: 'pending', // Moves to pending review once uploaded
+      user_submitted_at: new Date().toISOString(),
+    });
 
+    if (error) throw error;
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Error al guardar comprobante' };
+  }
+}
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
@@ -234,6 +251,7 @@ export async function updateUserInSupabase(
     status?: 'aprobado' | 'pendiente' | 'rechazado';
     batchId?: string;
     idPhotoUrl?: string;
+    company?: string;
   }
 ): Promise<{ success: boolean; error?: string }> {
   try {
@@ -280,6 +298,11 @@ export async function updateUserInSupabase(
         id_document_url: updates.idPhotoUrl,
       });
     }
+
+    if (updates.company !== undefined) {
+      await supabase.from('verification_status').update({ company: updates.company }).eq('id', id);
+    }
+
 
     return { success: true };
   } catch (err: any) {
