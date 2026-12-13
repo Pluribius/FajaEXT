@@ -12,7 +12,7 @@ interface UserTableProps {
     selectedUserIds: string[];
     onToggleSelectAll: () => void;
     onToggleSelectUser: (id: string) => void;
-    onSort: (type: 'name' | 'id' | 'status') => void;
+    onSort: (type: 'name' | 'id' | 'status' | 'date') => void;
     sortBy: string;
     onEditUser: (user: AppUser) => void;
     onDeleteUser: (id: string) => void;
@@ -78,7 +78,7 @@ export const UserTable: React.FC<UserTableProps> = ({
                         </th>
                         <th onClick={() => onSort('name')} className="py-3.5 px-4 cursor-pointer">
                             <div className="flex items-center gap-1.5">
-                                <span>Usuario</span>
+                                <span>Nombre</span>
                                 {sortBy === 'name-asc' ? (
                                     <ArrowUp className="w-3.5 h-3.5 text-[#d9251d]" />
                                 ) : (
@@ -90,6 +90,17 @@ export const UserTable: React.FC<UserTableProps> = ({
                             <div className="flex items-center gap-1.5">
                                 <span>Cédula</span>
                                 {sortBy === 'id-asc' ? (
+                                    <ArrowUp className="w-3.5 h-3.5 text-[#d9251d]" />
+                                ) : (
+                                    <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                                )}
+                            </div>
+                        </th>
+                        {/* NEW: Registration Date Header */}
+                        <th onClick={() => onSort('date')} className="py-3.5 px-4 cursor-pointer whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                                <span>Registro</span>
+                                {sortBy === 'date-desc' || sortBy === 'date-asc' ? (
                                     <ArrowUp className="w-3.5 h-3.5 text-[#d9251d]" />
                                 ) : (
                                     <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
@@ -143,6 +154,11 @@ export const UserTable: React.FC<UserTableProps> = ({
                                     <td className="py-3.5 px-4 font-mono font-bold">
                                         {formatIdNumber(user)}
                                     </td>
+                                    {/* NEW: Registration Date Data */}
+                                    <td className="py-3.5 px-4 text-slate-600 font-mono tabular-nums">
+                                        {user.createdAt || '—'}
+                                    </td>
+
                                     <td className="py-3.5 px-4 font-mono text-slate-600">
                                         {user.phone || '—'}
                                     </td>

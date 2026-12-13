@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
 
     let query = supabase
       .from('payment_status')
-      .select('*, bank_accounts(*)');
+      .select('*'); // Removed bank_accounts(*) since the table was dropped
 
     if (userId) {
       query = query.eq('id', userId);
@@ -38,34 +38,47 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
-    const { userId, paymentState, bankAccountId, confirmationCode, receiptUrl, confirmedBy } = body;
-    if (!userId || !paymentState) {
-      return NextResponse.json({ success: false, error: 'userId y paymentState requeridos' }, { status: 400 });
+    // Add allowUnverifiedPayment to destructuring
+    const { userId, paymentState, allowUnverifiedPayment, confirmedBy } = body;
+
+    if (!userId) {
+      return NextResponse.json({ success: false, error: 'userId requerido' }, { status: 400 });
     }
 
     const supabase = getAdminClient();
-    const updates: Record<string, any> = {
-      payment_state: paymentState,
-    };
+    const updates: Record<string, any> = {};
 
-    if (paymentState === 'pending' && bankAccountId) {
-      updates.bank_account_id = bankAccountId;
-      updates.bank_details_sent_at = new Date().toISOString();
+    if (paymentState) {
+      updates.payment_state = paymentState;
+      if (paymentState === 'pending_review') {
+        updates.user_submitted_at = new Date().toISOString();
+      }
+      if (paymentState === 'approved') {
+        updates.confirmed_at = new Date().toISOString();
+        if (confirmedBy) updates.confirmed_by = confirmedBy;
+      }
+      if (paymentState === 'unassigned' || paymentState === 'pending') {
+        updates.reference_code = null;
+        updates.payment_date = null;
+        updates.payment_method = null;
+        updates.user_submitted_at = null;
+        updates.exchange_rate_used = null;
+      }
+
     }
-    if (paymentState === 'in_review') {
-      if (confirmationCode !== undefined) updates.confirmation_code = confirmationCode;
-      if (receiptUrl !== undefined) updates.receipt_url = receiptUrl;
-      updates.user_submitted_at = new Date().toISOString();
+
+    if (allowUnverifiedPayment !== undefined) {
+      updates.allow_unverified_payment = Boolean(allowUnverifiedPayment);
     }
-    if (paymentState === 'completed' || paymentState === 'approved') {
-      updates.confirmed_at = new Date().toISOString();
-      if (confirmedBy) updates.confirmed_by = confirmedBy;
+
+    if (Object.keys(updates).length === 0) {
+      return NextResponse.json({ success: false, error: 'No hay datos para actualizar' }, { status: 400 });
     }
 
     const { data, error } = await supabase
       .from('payment_status')
       .upsert({ id: userId, ...updates })
-      .select('*, bank_accounts(*)')
+      .select('*')
       .single();
 
     if (error) {

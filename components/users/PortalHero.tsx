@@ -1,5 +1,5 @@
 import React from 'react';
-import { Phone, Mail, Clock, Hash, CheckCircle2, FolderOpen } from 'lucide-react';
+import { Phone, Mail, Clock, Hash, CheckCircle2 } from 'lucide-react';
 import { AppUser, getUserUID } from '@/lib/types';
 
 interface PortalHeroProps {
@@ -8,9 +8,7 @@ interface PortalHeroProps {
     step3Complete: boolean;
     step4Complete: boolean;
     batchInfo: { name: string; status: string } | null;
-    onEditPassword: () => void;
-    onEditEmail: () => void;
-    onEditPhone: () => void;
+    onOpenAccountSettings: () => void; // <-- Single unified trigger
 }
 
 export const PortalHero: React.FC<PortalHeroProps> = ({
@@ -19,9 +17,7 @@ export const PortalHero: React.FC<PortalHeroProps> = ({
     step3Complete,
     step4Complete,
     batchInfo,
-    onEditPassword,
-    onEditEmail,
-    onEditPhone
+    onOpenAccountSettings
 }) => {
     // Determine Status Text and Color
     let statusText = 'En Validación';
@@ -49,15 +45,7 @@ export const PortalHero: React.FC<PortalHeroProps> = ({
             <img src="/images/HAMACA.jpg" alt="Hero" className="absolute inset-0 w-full h-full object-cover object-center" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0e1b29] via-[#0e1b29]/60 to-black/30"></div>
 
-            <header className="relative z-10 px-6 py-4 flex items-center justify-between border-b border-white/10">
-                <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[#d9251d] flex items-center justify-center text-white font-black text-xl">F</div>
-                    <span className="font-black text-xl tracking-tight text-white">FAJA<span className="text-[#d9251d]">EXT</span></span>
-                </div>
-                <div className="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center text-xs font-bold border border-white/20">RT</div>
-            </header>
-
-            <div className="relative z-10 max-w-[1200px] mx-auto px-6 pt-16 flex justify-between items-end">
+            <div className="relative z-10 max-w-[1200px] mx-auto px-6 pt-24 flex justify-between items-end">
                 <div>
                     <div className="text-xs font-bold text-white/60 uppercase mb-2">Mi Portal / Expediente</div>
                     <h1 className="text-5xl font-black text-white mb-2 drop-shadow-md">{currentUser.fullName}.</h1>
@@ -76,19 +64,19 @@ export const PortalHero: React.FC<PortalHeroProps> = ({
                             UID: {getUserUID(currentUser)}
                         </span>
 
-                        <button onClick={onEditEmail} className="flex items-center gap-1.5 text-sm text-white/90 hover:text-white transition-colors group">
+                        <button onClick={onOpenAccountSettings} className="flex items-center gap-1.5 text-sm text-white/90 hover:text-white transition-colors group">
                             <Mail className="w-4 h-4 text-white/60 group-hover:text-white" /> {currentUser.email}
                         </button>
 
-                        <button onClick={onEditPhone} className="flex items-center gap-1.5 text-sm text-white/90 hover:text-white transition-colors group">
+                        <button onClick={onOpenAccountSettings} className="flex items-center gap-1.5 text-sm text-white/90 hover:text-white transition-colors group">
                             <Phone className="w-4 h-4 text-white/60 group-hover:text-white" /> {currentUser.phone}
                         </button>
                     </div>
                 </div>
 
                 <div className="hidden md:flex items-center gap-2 mb-2">
-                    <button onClick={onEditPassword} className="px-4 py-2 rounded-lg border border-white/20 text-white text-sm font-bold hover:bg-white/10 transition-colors">
-                        Cambiar Contraseña
+                    <button onClick={onOpenAccountSettings} className="px-4 py-2 rounded-lg border border-white/20 text-white text-sm font-bold hover:bg-white/10 transition-colors">
+                        Ajustes de Cuenta
                     </button>
                 </div>
             </div>

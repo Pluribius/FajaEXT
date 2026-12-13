@@ -41,6 +41,10 @@ interface AppContextType {
   supabaseConnected: boolean;
   isSupabaseLoading: boolean;
 
+  isAccountSettingsOpen: boolean;
+  openAccountSettings: () => void;
+  closeAccountSettings: () => void;
+
   setActiveView: (view: 'landing' | 'portal') => void;
   openAuthModal: (tab?: 'login' | 'register') => void;
   closeAuthModal: () => void;
@@ -70,7 +74,7 @@ interface AppContextType {
   changePassword: (newPassword: string) => Promise<{ success: boolean; message?: string; error?: string }>;
 
   addUser: (userData: Omit<AppUser, 'id' | 'createdAt'>) => void;
-  updateUser: (id: string, updates: Partial<AppUser>) => void;
+  updateUser: (id: string, updates: Partial<AppUser>) => Promise<void>;
   deleteUser: (id: string) => void;
   bulkDeleteUsers: (ids: string[]) => Promise<void>;
   toggleViewerVisibility: (id: string) => void;
@@ -114,6 +118,10 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
   const [supabaseConnected, setSupabaseConnected] = useState(false);
   const [isSupabaseLoading, setIsSupabaseLoading] = useState(true);
+
+  const [isAccountSettingsOpen, setIsAccountSettingsOpen] = useState(false);
+  const openAccountSettings = () => setIsAccountSettingsOpen(true);
+  const closeAccountSettings = () => setIsAccountSettingsOpen(false);
 
   const pathname = usePathname();
   const router = useRouter();
@@ -183,6 +191,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       setSupabaseConnected(conn.connected);
 
       const { success, users: sbUsers } = await getProfilesFromSupabase();
+
       if (success && sbUsers && sbUsers.length > 0) {
         setUsers((prev) => {
           const merged = [...sbUsers];
@@ -197,10 +206,19 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
         setCurrentUser((current) => {
           if (!current) return null;
+
           const fresh = sbUsers.find(
-            (u) => u.id === current.id || (Boolean(u.email && current.email) && u.email.toLowerCase() === current.email.toLowerCase())
+            (u: AppUser) => u.id === current.id || (Boolean(u.email && current.email) && u.email.toLowerCase() === current.email.toLowerCase())
           );
-          if (fresh && (fresh.role !== current.role || fresh.status !== current.status || fresh.fullName !== current.fullName || fresh.idPhotoUrl !== current.idPhotoUrl)) {
+
+          if (fresh && (
+            fresh.role !== current.role ||
+            fresh.status !== current.status ||
+            fresh.fullName !== current.fullName ||
+            fresh.idPhotoUrl !== current.idPhotoUrl ||
+            fresh.workProofUrl !== current.workProofUrl ||
+            fresh.allowUnverifiedPayment !== current.allowUnverifiedPayment
+          )) {
             const updatedCurrent = { ...current, ...fresh };
             try { localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(updatedCurrent)); } catch { }
             return updatedCurrent;
@@ -459,12 +477,13 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       idNumber: payload.idNumber.trim(),
       idType: payload.idType !== undefined ? payload.idType : true,
       idPhotoUrl: payload.idPhotoUrl || '/images/formato vacio rif.png',
+      workProofUrl: payload.workProofUrl,
       password: payload.password,
       role: 'client',
       status: 'pendiente',
       visibleToViewers: false,
       createdAt: new Date().toISOString().split('T')[0],
-      notes: 'Usuario registrado vía portal web. Cédula pendiente de verificación.',
+      notes: 'Usuario registrado vía portal web.',
     };
 
     const updatedUsers = [newUser, ...users];
@@ -605,8 +624,6 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     const updated = users.map((u) => ids.includes(u.id) ? {
       ...u,
       status,
-      // REMOVED: visibleToViewers: isApproved ? true : u.visibleToViewers,
-      // Keep the existing visibility unless explicitly changed
       verifiedAt: status === 'aprobado' ? new Date().toISOString().split('T')[0] : u.verifiedAt,
       notes: notes !== undefined ? notes : u.notes
     } : u);
@@ -670,16 +687,54 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   return (
     <AppContext.Provider
       value={{
-        currentUser, users, tickets, news,
-        isAuthModalOpen, authModalTab, isVideoModalOpen, confirmationEmailData,
-        activeView, adminSubView, setAdminSubView, supabaseConnected, isSupabaseLoading,
-        setActiveView, openAuthModal, closeAuthModal, openVideoModal, closeVideoModal,
-        setConfirmationEmailData, closeConfirmationEmail,
-        login, register, logout, quickSwitchRole, refreshSupabaseUsers,
-        resendConfirmation, changeEmail, changePassword,
-        addUser, updateUser, deleteUser, bulkDeleteUsers, toggleViewerVisibility,
-        reviewUserStatus, bulkReviewUserStatus, bulkToggleViewerVisibility, forceReloadUserPictures,
-        createTicket, replyToTicket, addNews, deleteNews, resetDemoData,
+        currentUser,
+        users,
+        tickets,
+        news,
+        isAuthModalOpen,
+        authModalTab,
+        isVideoModalOpen,
+        confirmationEmailData,
+        activeView,
+        adminSubView,
+        setAdminSubView,
+        supabaseConnected,
+        isSupabaseLoading,
+
+        // ✅ ADDED GLOBAL SETTINGS MODAL STATE HERE
+        isAccountSettingsOpen,
+        openAccountSettings,
+        closeAccountSettings,
+
+        setActiveView,
+        openAuthModal,
+        closeAuthModal,
+        openVideoModal,
+        closeVideoModal,
+        setConfirmationEmailData,
+        closeConfirmationEmail,
+        login,
+        register,
+        logout,
+        quickSwitchRole,
+        refreshSupabaseUsers,
+        resendConfirmation,
+        changeEmail,
+        changePassword,
+        addUser,
+        updateUser,
+        deleteUser,
+        bulkDeleteUsers,
+        toggleViewerVisibility,
+        reviewUserStatus,
+        bulkReviewUserStatus,
+        bulkToggleViewerVisibility,
+        forceReloadUserPictures,
+        createTicket,
+        replyToTicket,
+        addNews,
+        deleteNews,
+        resetDemoData,
       }}
     >
       {children}

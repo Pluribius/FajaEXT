@@ -25,6 +25,11 @@ export interface AppUser {
   // New fields for the Activity Diagram Progress Bar
   payment_state?: string;
   export_status?: boolean;
+  allowUnverifiedPayment?: boolean;
+
+  reference_code?: string | null;
+  payment_date?: string | null;
+  payment_method?: 'pago_movil' | 'zelle' | null;
 }
 
 export function formatIdNumber(user: { idNumber?: string; idType?: boolean } | null | undefined): string {
@@ -66,7 +71,7 @@ export interface SupabaseUserInfoJoined {
   documents?: {
     id: string;
     id_document_url: string;
-    work_proof_url?: string | null; // <-- ADD THIS
+    work_proof_url?: string | null
   } | null;
   verification_status?: {
     id: string;
@@ -76,8 +81,14 @@ export interface SupabaseUserInfoJoined {
   } | null;
   payment_status?: {
     id: string;
-    payment_state: string; // Added for Step 3
-    batch_id?: string | null; // <-- FIXED: Added this missing field
+    payment_state: string;
+    batch_id?: string | null;
+    allow_unverified_payment?: boolean; // <--New Override var
+    reference_code?: string | null;
+
+
+    payment_date?: string | null;
+    payment_method?: string | null;
   } | null;
 }
 
@@ -116,9 +127,9 @@ export function supabaseJoinedToAppUser(row: SupabaseUserInfoJoined): AppUser {
   const rawWorkProof = row.documents?.work_proof_url; // <-- ADD THIS
   const workProofUrl = rawWorkProof ? resolveDocumentImageUrl(rawWorkProof) : undefined;
 
-  // 1. EXTRACT COMPANY
-  const company = row.verification_status?.company || undefined;
 
+  const company = row.verification_status?.company || undefined;
+  const allowUnverifiedPayment = Boolean(row.payment_status?.allow_unverified_payment);
   return {
     id: row.id,
     fullName,
@@ -141,6 +152,11 @@ export function supabaseJoinedToAppUser(row: SupabaseUserInfoJoined): AppUser {
 
     payment_state: row.payment_status?.payment_state || 'unassigned',
     export_status: row.verification_status?.export_status || false,
+    allowUnverifiedPayment,
+
+    reference_code: row.payment_status?.reference_code ?? null,
+    payment_date: row.payment_status?.payment_date ?? null,
+    payment_method: (row.payment_status?.payment_method as any) ?? null,
   } as AppUser;
 }
 
@@ -182,6 +198,7 @@ export function profileToAppUser(profile: SupabaseProfile, defaultRole: UserRole
     notes: profile.batch_id ? `Lote asignado: ${profile.batch_id}` : undefined,
     payment_state: (profile as any).payment_state || 'unassigned',
     export_status: (profile as any).export_status || false,
+    allowUnverifiedPayment: Boolean((profile as any).allow_unverified_payment),
   };
 }
 

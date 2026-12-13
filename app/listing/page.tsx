@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Users, FileCheck, CreditCard, ChevronRight, CheckSquare } from 'lucide-react';
 import { useApp } from '@/components/auth/AppContext';
-import { AppUser, PaymentBatch } from '@/lib/types';
+import { AppUser, PaymentBatch } from '@/lib/types'; // Make sure AppUser is imported
 import { UserManagementTab } from '@/components/listing/UserManagementTab';
 import { DocumentReviewTab } from '@/components/listing/DocumentReviewTab';
 import { TransfersTab } from '@/components/listing/TransfersTab';
@@ -19,7 +19,6 @@ export default function ListingPage() {
   } = useApp();
 
   const router = useRouter();
-  // Renamed tabs to match the Workflow Diagram
   const [activeTab, setActiveTab] = useState<'registro' | 'validacion' | 'pago'>('registro');
   const [editingUser, setEditingUser] = useState<AppUser | null>(null);
   const [reviewingUser, setReviewingUser] = useState<AppUser | null>(null);
@@ -46,9 +45,9 @@ export default function ListingPage() {
 
   if (!currentUser || currentUser.role !== 'admin') return null;
 
-  // Workflow Counts
-  const pendingReviews = users.filter((u) => u.status === 'pendiente').length;
-  const readyForPayment = users.filter((u) => u.status === 'aprobado' && u.payment_state !== 'approved').length;
+  // Workflow Counts (Explicitly typing 'u' to fix the implicit 'any' error)
+  const pendingReviews = users.filter((u: AppUser) => u.status === 'pendiente').length;
+  const readyForPayment = users.filter((u: AppUser) => u.status === 'aprobado' && u.payment_state !== 'approved').length;
 
   return (
     <div className="min-h-screen bg-[#0e1b29] text-white font-sans pb-20">
@@ -115,7 +114,7 @@ export default function ListingPage() {
         {/* TAB CONTENT */}
         <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-lg border border-white/10 text-[#0e1b29]">
 
-          {/* Step 1: Registro (General Management) */}
+          {/* Step 1: Registro */}
           {activeTab === 'registro' && (
             <UserManagementTab
               users={users}
@@ -138,19 +137,25 @@ export default function ListingPage() {
             />
           )}
 
-          {/* Step 2: Validación (Document Review) */}
+          {/* Step 2: Validación */}
           {activeTab === 'validacion' && (
             <DocumentReviewTab
               users={users}
               reviewUserStatus={reviewUserStatus}
               bulkReviewUserStatus={bulkReviewUserStatus}
               forceReloadUserPictures={forceReloadUserPictures}
+              onUpdatePicture={(userId: string, newPhotoUrl: string, docType?: 'id' | 'work_proof') =>
+                updateUser(
+                  userId,
+                  docType === 'work_proof' ? { workProofUrl: newPhotoUrl } : { idPhotoUrl: newPhotoUrl }
+                )
+              }
             />
           )}
 
-          {/* Step 3: Pago (Fee Management) */}
+          {/* Step 3: Pago */}
           {activeTab === 'pago' && (
-            <TransfersTab users={users} adminId={currentUser.id} />
+            <TransfersTab users={users} adminId={currentUser.id} batches={batches} />
           )}
         </div>
       </main>

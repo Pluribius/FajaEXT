@@ -31,11 +31,14 @@ export const PortalDocuments = ({ currentUser, isUploading, uploadMsg, onUpload,
                                 <span className="text-xs text-slate-400 mt-1">Abre el archivo para visualizarlo</span>
                             </div>
                         ) : (
+
+
                             <DocumentImage
-                                key={url} // Force re-render on URL change
+                                key={url}
                                 src={url}
                                 alt="Documento"
                                 objectFit="contain"
+                                containerClassName="w-full h-full"
                             />
                         )}
 

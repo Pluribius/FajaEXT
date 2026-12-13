@@ -8,7 +8,11 @@ export function extractDriveId(url: string | null | undefined): string | null {
   if (match1) return match1[1];
   const match2 = clean.match(/[?&]id=([a-zA-Z0-9_-]+)/);
   if (match2) return match2[1];
-  // If string is already just a 25-45 char Google Drive ID
+
+  // NEW: Handle lh3.googleusercontent.com/d/<id>
+  const match3 = clean.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (match3) return match3[1];
+
   if (/^[a-zA-Z0-9_-]{25,45}$/.test(clean)) {
     return clean;
   }
@@ -76,10 +80,9 @@ export function isPdfDocument(url: string | null | undefined): boolean {
   if (!url) return false;
   const clean = url.toLowerCase().trim();
 
-  // Check direct extension or data URL mime type
-  if (clean.includes('.pdf') || clean.startsWith('data:application/pdf')) {
+  // Check for ?pdf=true query parameter
+  if (clean.includes('.pdf') || clean.startsWith('data:application/pdf') || clean.includes('pdf=true')) {
     return true;
   }
-
   return false;
 }

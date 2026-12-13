@@ -13,7 +13,6 @@ import { PortalDocuments } from './PortalDocuments';
 import { PortalPayment } from './PortalPayment';
 import { PortalActions } from './PortalActions';
 
-import { UserSecurityForms } from './UserSecurityForms';
 import { UserTicketsTab } from './UserTicketsTab';
 import { UserDocumentTab } from './UserDocumentTab';
 import { UserNewsTab } from './UserNewsTab';
@@ -23,7 +22,16 @@ import { NewTicketModal } from './NewTicketModal';
 export type UserPortalTab = 'resumen' | 'documento' | 'noticias' | 'soporte';
 
 export const ClientPortal = () => {
-    const { currentUser, news, tickets, createTicket, updateUser, refreshSupabaseUsers } = useApp();
+    // Pull openAccountSettings from context here as well
+    const {
+        currentUser,
+        news,
+        tickets,
+        createTicket,
+        updateUser,
+        refreshSupabaseUsers,
+        openAccountSettings
+    } = useApp();
 
     // ==========================================
     // 1. ALL HOOKS
@@ -33,8 +41,6 @@ export const ClientPortal = () => {
     // Modals
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
     const [selectedPhotoModal, setSelectedPhotoModal] = useState<string | null>(null);
-    const [isEditingEmail, setIsEditingEmail] = useState(false);
-    const [isEditingPassword, setIsEditingPassword] = useState(false);
 
     // Upload State
     const docFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -111,7 +117,6 @@ export const ClientPortal = () => {
         reader.readAsDataURL(file);
     };
 
-    // FIXED: The payment handler now only accepts metadata
     const handlePaymentUpload = async (metadata: {
         referenceCode: string;
         method: 'pago_movil' | 'zelle';
@@ -128,7 +133,7 @@ export const ClientPortal = () => {
                     userId: currentUser.id,
                     userEmail: currentUser.email,
                     fullName: currentUser.fullName,
-                    ...metadata // <--- This spread is correct, but it includes paymentDate
+                    ...metadata
                 })
             });
 
@@ -154,9 +159,7 @@ export const ClientPortal = () => {
                 step3Complete={step3Complete}
                 step4Complete={step4Complete}
                 batchInfo={batchInfo}
-                onEditPassword={() => setIsEditingPassword(true)}
-                onEditEmail={() => setIsEditingEmail(true)}
-                onEditPhone={() => alert("Phone modal to be implemented")}
+                onOpenAccountSettings={openAccountSettings} // <-- Uses global context function
             />
 
             <main className="relative z-20 max-w-[1200px] mx-auto px-6 -mt-8">
@@ -175,7 +178,7 @@ export const ClientPortal = () => {
                         <PortalPayment
                             currentUser={currentUser}
                             step3Complete={step3Complete}
-                            onUpload={handlePaymentUpload} // Passing the fixed handler
+                            onUpload={handlePaymentUpload}
                         />
                     </div>
 
@@ -195,19 +198,6 @@ export const ClientPortal = () => {
                     </div>
                 </div>
             </main>
-
-            <UserSecurityForms
-                isEditingEmail={isEditingEmail}
-                onCloseEmail={() => setIsEditingEmail(false)}
-                isEditingPassword={isEditingPassword}
-                onClosePassword={() => setIsEditingPassword(false)}
-                currentEmail={currentUser.email}
-                newEmail={''} onNewEmailChange={() => { }}
-                onSubmitEmail={() => { }} onResendEmail={() => { }} isSubmittingEmail={false} resendCooldown={0} emailMsg={null}
-                newPassword={''} onNewPasswordChange={() => { }}
-                confirmPassword={''} onConfirmPasswordChange={() => { }}
-                onSubmitPassword={() => { }} isSubmittingPassword={false} passwordMsg={null}
-            />
 
             {selectedPhotoModal && (
                 <PhotoZoomModal imageUrl={selectedPhotoModal} onClose={() => setSelectedPhotoModal(null)} />

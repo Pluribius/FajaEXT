@@ -9,7 +9,7 @@ import { isPdfDocument } from '@/lib/documentUtils';
 
 
 export const DocumentReviewTab: React.FC<any> = ({
-    users, reviewUserStatus, bulkReviewUserStatus, forceReloadUserPictures,
+    users, reviewUserStatus, bulkReviewUserStatus, forceReloadUserPictures, onUpdatePicture,
 }) => {
     // NEW: Sub-tab state to switch between ID and Work Proof
     const [docType, setDocType] = useState<'id' | 'work_proof'>('id');
@@ -65,7 +65,11 @@ export const DocumentReviewTab: React.FC<any> = ({
                             </div>
 
                             {/* Document Preview Box */}
-                            <div className="relative aspect-[16/10] bg-slate-100 rounded-lg overflow-hidden border border-slate-200 flex items-center justify-center mb-3">
+                            <div
+                                onClick={() => setReviewingUser(u)}
+                                className="relative aspect-[16/10] bg-slate-100 rounded-lg overflow-hidden border border-slate-200 flex items-center justify-center mb-3 cursor-pointer hover:border-indigo-400 transition-colors"
+                                title="Abrir visor de documento"
+                            >
                                 {activeUrl ? (
                                     isPdf ? (
                                         <div className="text-center">
@@ -73,7 +77,7 @@ export const DocumentReviewTab: React.FC<any> = ({
                                             <span className="text-[10px] font-bold text-slate-500">Archivo PDF</span>
                                         </div>
                                     ) : (
-                                        <DocumentImage src={activeUrl} alt="Documento" objectFit="contain" />
+                                        <DocumentImage src={activeUrl} alt="Documento" containerClassName="w-full h-full" objectFit="contain" />
                                     )
                                 ) : (
                                     <span className="text-[10px] text-slate-400">No cargado</span>
@@ -82,19 +86,16 @@ export const DocumentReviewTab: React.FC<any> = ({
 
                             {/* Action Buttons */}
                             <div className="mt-auto pt-2 flex items-center gap-2">
-                                {activeUrl && (
-                                    <a
-                                        href={activeUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg text-center"
-                                    >
-                                        Abrir Original
-                                    </a>
-                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => setReviewingUser(u)}
+                                    className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg text-center cursor-pointer"
+                                >
+                                    Revisar Doc
+                                </button>
                                 <button
                                     onClick={() => reviewUserStatus(u.id, 'aprobado', `Aprobado desde cola de revisión (${docType})`)}
-                                    className="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg flex items-center justify-center gap-1"
+                                    className="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer"
                                 >
                                     <Check className="w-3.5 h-3.5" /> Aprobar
                                 </button>
@@ -111,6 +112,15 @@ export const DocumentReviewTab: React.FC<any> = ({
                     <p className="text-xs">No hay usuarios pendientes de validación.</p>
                 </div>
             )}
+
+            <ReviewDocModal
+                reviewingUser={reviewingUser}
+                initialDocType={docType}
+                onClose={() => setReviewingUser(null)}
+                onReviewDecision={reviewUserStatus}
+                onForceReload={forceReloadUserPictures ? (userId) => forceReloadUserPictures([userId]) : undefined}
+                onUpdatePicture={onUpdatePicture}
+            />
         </div>
     );
 };

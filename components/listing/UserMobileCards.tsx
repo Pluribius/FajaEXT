@@ -59,8 +59,12 @@ export const UserMobileCards: React.FC<UserMobileCardsProps> = ({
                                 <div><span className="text-[10px] font-bold text-slate-400 block">Teléfono</span><span className="font-mono">{user.phone || '—'}</span></div>
                                 <div><span className="text-[10px] font-bold text-slate-400 block">Rol</span><span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-indigo-50 text-indigo-800 border">{user.role}</span></div>
                                 <div><span className="text-[10px] font-bold text-slate-400 block">Lote</span><span className="text-xs font-semibold">{batchName}</span></div>
+
+                                {/* NEW: Registration Date for Mobile */}
+                                <div><span className="text-[10px] font-bold text-slate-400 block">Registro</span><span className="font-mono text-slate-700 tabular-nums">{user.createdAt}</span></div>
                                 <div>
                                     <span className="text-[10px] font-bold text-slate-400 block mb-1">Visibilidad</span>
+
                                     <button onClick={() => onToggleVisibility(user.id)} className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 ${user.visibleToViewers ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700'}`}>
                                         {user.visibleToViewers ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                                         {user.visibleToViewers ? 'Visible' : 'Oculto'}

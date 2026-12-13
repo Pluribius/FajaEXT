@@ -1,138 +1,162 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Building2, CheckCircle2, CreditCard, PlusCircle, Send, Trash2 } from 'lucide-react';
-import { AppUser, formatIdNumber } from '@/lib/types';
+import {
+  CheckCircle2, CreditCard, Lock, Unlock, RotateCcw, Loader2,
+  DollarSign, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, XCircle
+} from 'lucide-react';
+import { AppUser, PaymentBatch, formatIdNumber } from '@/lib/types';
+import { MultiBatchFilter, matchesBatchFilter } from './MultiBatchFilter';
 
-const VENEZUELAN_BANKS: { code: string; name: string }[] = [
-  { code: '0001', name: 'Banco Central de Venezuela (BCV)' },
-  { code: '0102', name: 'Banco de Venezuela (BDV)' },
-  { code: '0104', name: 'Banco Venezolano de Crédito (BVC)' },
-  { code: '0105', name: 'Banco Mercantil' },
-  { code: '0108', name: 'BBVA Provincial' },
-  { code: '0114', name: 'Bancaribe' },
-  { code: '0115', name: 'Banco Exterior' },
-  { code: '0128', name: 'Banco Caroní' },
-  { code: '0134', name: 'Banesco' },
-  { code: '0137', name: 'Banco Sofitasa' },
-  { code: '0138', name: 'Banco Plaza' },
-  { code: '0146', name: 'Bangente' },
-  { code: '0151', name: 'BFC Banco Fondo Común' },
-  { code: '0156', name: '100% Banco' },
-  { code: '0157', name: 'DelSur Banco Universal' },
-  { code: '0163', name: 'Banco del Tesoro' },
-  { code: '0166', name: 'Banco Agrícola de Venezuela' },
-  { code: '0168', name: 'Bancrecer' },
-  { code: '0169', name: 'R4 Banco Microfinanciero' },
-  { code: '0171', name: 'Banco Activo' },
-  { code: '0172', name: 'Bancamiga' },
-  { code: '0173', name: 'Banco Internacional de Desarrollo' },
-  { code: '0174', name: 'Banplus' },
-  { code: '0175', name: 'Banco Digital de los Trabajadores' },
-  { code: '0177', name: 'BANFANB' },
-  { code: '0178', name: 'N58 Banco Digital' },
-  { code: '0191', name: 'Banco Nacional de Crédito (BNC)' },
-  { code: '0601', name: 'Instituto Municipal de Crédito Popular' },
-];
-
-type PaymentState = 'unassigned' | 'pending' | 'in_review' | 'completed' | 'approved';
-
-interface BankAccount {
-  id: string;
-  phone_prefix: string;
-  phone_number: string;
-  id_type: 'V' | 'E' | 'P' | 'R' | 'J' | 'G';
-  id_number: number;
-  bank: string;
-  currency: string;
-}
+type PaymentState = 'unassigned' | 'pending' | 'pending_review' | 'approved' | 'rejected';
 
 interface FeeRecord {
   id: string;
   payment_state: PaymentState;
-  bank_account_id?: string | null;
-  confirmation_code?: string | null;
-  receipt_url?: string | null;
+  allow_unverified_payment?: boolean;
+  reference_code?: string | null;
+  payment_method?: 'pago_movil' | 'zelle' | null;
+  payment_date?: string | null;
+  confirmed_at?: string | null;
+}
+
+const PAGE_SIZE = 25;
+
+// Helper to establish priority for status sorting
+function getStatusPriority(state?: string) {
+  switch (state) {
+    case 'pending': return 1;        // Por Pagar
+    case 'unassigned': return 2;     // Sin Asignar
+    case 'pending_review': return 3; // En Revisión
+    case 'rejected': return 4;       // Rechazado
+    default: return 5;
+  }
 }
 
 function getSpanishPaymentFlag(state?: string) {
   switch (state) {
     case 'pending':
-      return {
-        label: 'pendiente',
-        cls: 'bg-amber-50 text-amber-800 border border-amber-200',
-      };
-    case 'in_review':
-      return {
-        label: 'en revision',
-        cls: 'bg-indigo-50 text-indigo-800 border border-indigo-200',
-      };
-    case 'completed':
+      return { label: 'por pagar', cls: 'bg-blue-50 text-blue-800 border border-blue-200' };
+    case 'pending_review':
+      return { label: 'en revision', cls: 'bg-amber-50 text-amber-800 border border-amber-200' };
     case 'approved':
-      return {
-        label: 'realizado',
-        cls: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-      };
+      return { label: 'realizado', cls: 'bg-emerald-50 text-emerald-700 border border-emerald-200' };
+    case 'rejected':
+      return { label: 'rechazado', cls: 'bg-red-50 text-red-800 border border-red-200' };
     default:
-      return {
-        label: 'sin asignar',
-        cls: 'bg-slate-100 text-slate-600 border border-slate-200',
-      };
+      return { label: 'sin asignar', cls: 'bg-slate-100 text-slate-600 border border-slate-200' };
   }
+}
+
+function getRowColor(state?: string) {
+  switch (state) {
+    case 'pending': return 'border-l-4 border-l-blue-500';
+    case 'pending_review': return 'border-l-4 border-l-amber-400';
+    default: return 'border-l-4 border-l-transparent';
+  }
+}
+
+function renderFlag(method?: string | null) {
+  if (method === 'pago_movil') return <span title="Pago Móvil (VES)" className="text-lg leading-none">🇻🇪</span>;
+  if (method === 'zelle') return <span title="Zelle (USD)" className="text-lg leading-none">🇺🇸</span>;
+  return <span className="text-slate-300">—</span>;
+}
+
+function formatDate(dateString?: string | null) {
+  if (!dateString) return '—';
+  const d = new Date(dateString);
+  if (dateString.length === 10) d.setUTCHours(12, 0, 0);
+  return d.toLocaleDateString('es-VE', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 interface TransfersTabProps {
   users: AppUser[];
   adminId?: string;
+  batches?: PaymentBatch[];
 }
 
-export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId }) => {
-  const [accounts, setAccounts] = useState<BankAccount[]>([]);
+type SortOption =
+  | 'name-asc' | 'name-desc'
+  | 'date-desc' | 'date-asc'
+  | 'id-asc' | 'id-desc'
+  | 'status-asc' | 'status-desc';
+
+export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId, batches = [] }) => {
   const [feeRecords, setFeeRecords] = useState<Record<string, FeeRecord>>({});
-  const [selectedBankId, setSelectedBankId] = useState<string>('');
-  const [formError, setFormError] = useState<string | null>(null);
   const [feeSearch, setFeeSearch] = useState('');
-  const [feeSort, setFeeSort] = useState<'name-asc' | 'name-desc' | 'id-asc' | 'id-desc'>('name-asc');
+  const [selectedBatches, setSelectedBatches] = useState<string[]>([]);
+  const [feeSort, setFeeSort] = useState<SortOption>('name-asc');
+  const [confirmedSort, setConfirmedSort] = useState<SortOption>('date-desc');
 
-  // Updated Bank Account Form State
-  const [phonePrefix, setPhonePrefix] = useState('0414');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [idType, setIdType] = useState<'V' | 'E' | 'P' | 'R' | 'J' | 'G'>('V');
-  const [idNumber, setIdNumber] = useState('');
-  const [bankCode, setBankCode] = useState('0134');
+  const [processingIds, setProcessingIds] = useState<Record<string, boolean>>({});
 
-  const approvedUsers = useMemo(() => {
+  const [pendingPage, setPendingPage] = useState(1);
+  const [approvedPage, setApprovedPage] = useState(1);
+
+  const filteredUsers = useMemo(() => {
     const q = feeSearch.trim().toLowerCase();
-    return users
-      .filter((u) => u.status === 'aprobado')
-      .filter(
-        (u) =>
-          !q ||
+    return users.filter(
+      (u) =>
+        (!q ||
           u.fullName.toLowerCase().includes(q) ||
           u.idNumber.toLowerCase().includes(q) ||
-          formatIdNumber(u).toLowerCase().includes(q)
-      )
-      .sort((a, b) => {
-        if (feeSort === 'name-asc') return a.fullName.localeCompare(b.fullName, 'es');
-        if (feeSort === 'name-desc') return b.fullName.localeCompare(a.fullName, 'es');
-        const numA = parseInt(a.idNumber.replace(/\D/g, ''), 10) || 0;
-        const numB = parseInt(b.idNumber.replace(/\D/g, ''), 10) || 0;
-        return feeSort === 'id-asc' ? numA - numB : numB - numA;
-      });
-  }, [users, feeSearch, feeSort]);
+          formatIdNumber(u).toLowerCase().includes(q)) &&
+        matchesBatchFilter(u.batchId, selectedBatches)
+    );
+  }, [users, feeSearch, selectedBatches]);
 
-  const loadData = async () => {
+  useEffect(() => {
+    setPendingPage(1);
+    setApprovedPage(1);
+  }, [feeSearch, selectedBatches, feeSort, confirmedSort]);
+
+  const pendingAndReviewUsers = useMemo(() => {
+    return filteredUsers
+      .filter(u => feeRecords[u.id]?.payment_state !== 'approved')
+      .sort((a, b) => {
+        const recA = feeRecords[a.id];
+        const recB = feeRecords[b.id];
+        switch (feeSort) {
+          case 'name-asc': return a.fullName.localeCompare(b.fullName, 'es');
+          case 'name-desc': return b.fullName.localeCompare(a.fullName, 'es');
+          case 'date-desc': return (b.createdAt || '').localeCompare(a.createdAt || '');
+          case 'date-asc': return (a.createdAt || '').localeCompare(b.createdAt || '');
+          case 'id-asc': return (parseInt(a.idNumber.replace(/\D/g, ''), 10) || 0) - (parseInt(b.idNumber.replace(/\D/g, ''), 10) || 0);
+          case 'id-desc': return (parseInt(b.idNumber.replace(/\D/g, ''), 10) || 0) - (parseInt(a.idNumber.replace(/\D/g, ''), 10) || 0);
+          case 'status-asc': return getStatusPriority(recA?.payment_state) - getStatusPriority(recB?.payment_state);
+          case 'status-desc': return getStatusPriority(recB?.payment_state) - getStatusPriority(recA?.payment_state);
+          default: return 0;
+        }
+      });
+  }, [filteredUsers, feeRecords, feeSort]);
+
+  const approvedUsers = useMemo(() => {
+    return filteredUsers
+      .filter(u => feeRecords[u.id]?.payment_state === 'approved')
+      .sort((a, b) => {
+        const recA = feeRecords[a.id];
+        const recB = feeRecords[b.id];
+        switch (confirmedSort) {
+          case 'name-asc': return a.fullName.localeCompare(b.fullName, 'es');
+          case 'name-desc': return b.fullName.localeCompare(a.fullName, 'es');
+          case 'date-desc': return (recB?.confirmed_at || '').localeCompare(recA?.confirmed_at || '');
+          case 'date-asc': return (recA?.confirmed_at || '').localeCompare(recB?.confirmed_at || '');
+          case 'id-asc': return (parseInt(a.idNumber.replace(/\D/g, ''), 10) || 0) - (parseInt(b.idNumber.replace(/\D/g, ''), 10) || 0);
+          case 'id-desc': return (parseInt(b.idNumber.replace(/\D/g, ''), 10) || 0) - (parseInt(a.idNumber.replace(/\D/g, ''), 10) || 0);
+          default: return 0;
+        }
+      });
+  }, [filteredUsers, feeRecords, confirmedSort]);
+
+  const pendingTotalPages = Math.ceil(pendingAndReviewUsers.length / PAGE_SIZE);
+  const paginatedPending = pendingAndReviewUsers.slice((pendingPage - 1) * PAGE_SIZE, pendingPage * PAGE_SIZE);
+
+  const approvedTotalPages = Math.ceil(approvedUsers.length / PAGE_SIZE);
+  const paginatedApproved = approvedUsers.slice((approvedPage - 1) * PAGE_SIZE, approvedPage * PAGE_SIZE);
+
+  const loadFeeRecords = async () => {
     try {
-      const [accRes, feeRes] = await Promise.all([
-        fetch('/api/admin/bank-accounts', { cache: 'no-store' }),
-        fetch('/api/admin/fee-payments', { cache: 'no-store' }),
-      ]);
-      if (accRes.ok) {
-        const accJson = await accRes.json();
-        const list = accJson.accounts || [];
-        setAccounts(list);
-        if (list.length > 0 && !selectedBankId) setSelectedBankId(list[0].id);
-      }
+      const feeRes = await fetch('/api/admin/fee-payments', { cache: 'no-store' });
       if (feeRes.ok) {
         const feeJson = await feeRes.json();
         const map: Record<string, FeeRecord> = {};
@@ -142,287 +166,309 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId }) =>
         setFeeRecords(map);
       }
     } catch {
-      // Ignore network errors
+      // Ignore
     }
   };
 
   useEffect(() => {
-    loadData();
+    loadFeeRecords();
   }, []);
 
-  const handleAddAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
+  const handleClearPayment = async (userId: string) => {
+    if (!confirm('¿Estás seguro de anular este pago? Se borrarán los datos de la transferencia del usuario.')) return;
 
-    if (!/^\d{4}$/.test(phonePrefix)) {
-      setFormError('El prefijo debe tener exactamente 4 dígitos.');
-      return;
-    }
-    if (!/^\d{7}$/.test(phoneNumber)) {
-      setFormError('El teléfono debe tener exactamente 7 dígitos.');
-      return;
-    }
-    const parsedId = Number(idNumber);
-    if (!Number.isInteger(parsedId) || parsedId <= 0 || parsedId >= 99999999) {
-      setFormError('La cédula/RIF debe ser un entero entre 1 y 99999998.');
-      return;
-    }
-
-    const res = await fetch('/api/admin/bank-accounts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        phone_prefix: phonePrefix,
-        phone_number: phoneNumber,
-        id_type: idType,
-        id_number: parsedId,
-        bank: bankCode,
-        currency: 'USD',
-      }),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (res.ok && json.success) {
-      setPhoneNumber('');
-      setIdNumber('');
-      await loadData();
-    } else {
-      setFormError(json.error || 'No se pudo guardar la cuenta.');
+    setProcessingIds(prev => ({ ...prev, [userId]: true }));
+    try {
+      await fetch('/api/admin/fee-payments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, paymentState: 'unassigned' }), // Reverts to unassigned
+      });
+      await loadFeeRecords();
+    } finally {
+      setProcessingIds(prev => ({ ...prev, [userId]: false }));
     }
   };
 
-  const handleDeleteAccount = async (id: string) => {
-    await fetch(`/api/admin/bank-accounts?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-    await loadData();
-  };
+  const handleToggleOverride = async (userId: string, allow: boolean) => {
+    setFeeRecords(prev => ({
+      ...prev,
+      [userId]: { ...prev[userId], allow_unverified_payment: allow }
+    }));
 
-  const handleSendBankDetails = async (userId: string) => {
-    if (!selectedBankId) return;
     await fetch('/api/admin/fee-payments', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId,
-        paymentState: 'pending',
-        bankAccountId: selectedBankId,
-      }),
+      body: JSON.stringify({ userId, allowUnverifiedPayment: allow }),
     });
-    await loadData();
+    await loadFeeRecords();
   };
 
   const handleConfirmPayment = async (userId: string) => {
-    await fetch('/api/admin/fee-payments', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId,
-        paymentState: 'completed',
-        confirmedBy: adminId,
-      }),
-    });
-    await loadData();
+    setProcessingIds(prev => ({ ...prev, [userId]: true }));
+    try {
+      await fetch('/api/admin/fee-payments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, paymentState: 'approved', confirmedBy: adminId }),
+      });
+      await loadFeeRecords();
+    } finally {
+      setProcessingIds(prev => ({ ...prev, [userId]: false }));
+    }
+  };
+
+  const handleRevertPayment = async (userId: string) => {
+    if (!confirm('¿Estás seguro de revertir este pago a "En Revisión"?')) return;
+    setProcessingIds(prev => ({ ...prev, [userId]: true }));
+    try {
+      await fetch('/api/admin/fee-payments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, paymentState: 'pending_review' }),
+      });
+      await loadFeeRecords();
+    } finally {
+      setProcessingIds(prev => ({ ...prev, [userId]: false }));
+    }
+  };
+
+  const handleSortClick = (column: 'name' | 'id' | 'date' | 'status') => {
+    if (column === 'name') setFeeSort(prev => prev === 'name-asc' ? 'name-desc' : 'name-asc');
+    if (column === 'id') setFeeSort(prev => prev === 'id-asc' ? 'id-desc' : 'id-asc');
+    if (column === 'date') setFeeSort(prev => prev === 'date-desc' ? 'date-asc' : 'date-desc');
+    if (column === 'status') setFeeSort(prev => prev === 'status-asc' ? 'status-desc' : 'status-asc');
+  };
+
+  const handleConfirmedSortClick = (column: 'name' | 'id' | 'date') => {
+    if (column === 'name') setConfirmedSort(prev => prev === 'name-asc' ? 'name-desc' : 'name-asc');
+    if (column === 'id') setConfirmedSort(prev => prev === 'id-asc' ? 'id-desc' : 'id-asc');
+    if (column === 'date') setConfirmedSort(prev => prev === 'date-desc' ? 'date-asc' : 'date-desc');
+  };
+
+  const totalRecaudado = approvedUsers.length * 30;
+
+  const renderPagination = (currentPage: number, totalPages: number, onPageChange: (p: number) => void, totalRecords: number) => {
+    if (totalPages <= 1) return null;
+    const startRecord = (currentPage - 1) * PAGE_SIZE + 1;
+    const endRecord = Math.min(currentPage * PAGE_SIZE, totalRecords);
+
+    return (
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 border-t border-slate-200 bg-slate-50/50">
+        <span className="text-[11px] text-slate-500 font-medium">
+          Mostrando <span className="font-bold text-slate-700">{startRecord}</span>–<span className="font-bold text-slate-700">{endRecord}</span> de <span className="font-bold text-slate-700">{totalRecords}</span> registros
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => onPageChange(currentPage - 1)}
+            disabled={currentPage === 1}
+            className="min-h-[32px] px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          <div className="flex items-center gap-1">
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+              if (page === 1 || page === totalPages || (page >= currentPage - 1 && page <= currentPage + 1)) {
+                return (
+                  <button
+                    key={page}
+                    onClick={() => onPageChange(page)}
+                    className={`min-w-[32px] min-h-[32px] px-2 py-1 rounded-lg text-xs font-bold transition-colors ${currentPage === page
+                      ? 'bg-[#0e1b29] text-white border border-[#0e1b29]'
+                      : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-50'
+                      }`}
+                  >
+                    {page}
+                  </button>
+                );
+              }
+              if (page === currentPage - 2 || page === currentPage + 2) {
+                return <span key={page} className="text-slate-400 px-1">...</span>;
+              }
+              return null;
+            })}
+          </div>
+
+          <button
+            onClick={() => onPageChange(currentPage + 1)}
+            disabled={currentPage === totalPages}
+            className="min-h-[32px] px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    );
   };
 
   return (
-    <div className="space-y-5 text-slate-900">
-      {/* Multi-Bank Account Manager */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
-        <div className="border-b border-slate-100 pb-3">
-          <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-indigo-600" />
-            <span>Cuentas Bancarias para Tarifa de Procesamiento ($30.00)</span>
-          </h3>
-          <p className="text-xs text-slate-500">
-            Registra cuentas Pago Móvil / bancarias para enviar datos de pago a usuarios aprobados.
-          </p>
-        </div>
+    <div className="space-y-8 text-slate-900 pb-10">
 
-        {formError && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-semibold text-red-700">
-            {formError}
-          </div>
-        )}
-
-        <form onSubmit={handleAddAccount} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
-          <input
-            type="text"
-            maxLength={4}
-            value={phonePrefix}
-            onChange={(e) => setPhonePrefix(e.target.value.replace(/\D/g, '').slice(0, 4))}
-            placeholder="Prefijo (0414)"
-            className="min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-mono tabular-nums"
-          />
-          <input
-            type="text"
-            maxLength={7}
-            value={phoneNumber}
-            onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, '').slice(0, 7))}
-            placeholder="Teléfono (7 dígitos)"
-            className="min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-mono tabular-nums"
-          />
-          <select
-            value={idType}
-            onChange={(e) => setIdType(e.target.value as any)}
-            className="min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
-          >
-            {['V', 'E', 'P', 'R', 'J', 'G'].map((t) => (
-              <option key={t} value={t}>{t}</option>
-            ))}
-          </select>
-          <input
-            type="number"
-            min={1}
-            max={99999998}
-            value={idNumber}
-            onChange={(e) => setIdNumber(e.target.value.replace(/\D/g, ''))}
-            placeholder="Cédula / RIF"
-            className="min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-mono tabular-nums"
-          />
-          <select
-            value={bankCode}
-            onChange={(e) => setBankCode(e.target.value)}
-            className="min-h-[40px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-semibold"
-          >
-            {VENEZUELAN_BANKS.map((b) => (
-              <option key={b.code} value={b.code}>
-                {b.code} – {b.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            className="min-h-[40px] px-4 py-2 bg-[#0e1b29] hover:bg-slate-800 text-white font-bold rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Agregar Cuenta</span>
-          </button>
-        </form>
-
-        {accounts.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {accounts.map((acc) => {
-              const bankObj = VENEZUELAN_BANKS.find((b) => b.code === acc.bank);
-              return (
-                <div
-                  key={acc.id}
-                  onClick={() => setSelectedBankId(acc.id)}
-                  className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-2 cursor-pointer ${
-                    selectedBankId === acc.id
-                      ? 'bg-indigo-50 border-indigo-400'
-                      : 'bg-slate-50 border-slate-200'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="font-bold text-slate-900 truncate">
-                      {acc.bank} — {bankObj?.name || 'Banco'}
-                    </div>
-                    <div className="font-mono text-[11px] text-slate-700 tabular-nums">
-                      {acc.id_type}-{acc.id_number} • {acc.phone_prefix}-{acc.phone_number}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteAccount(acc.id);
-                    }}
-                    className="min-w-[36px] min-h-[36px] p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Approved Users $30 Fee Cancellation Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-emerald-600" />
-            <span>Usuarios Aprobados — Cancelación de Tarifa ($30.00)</span>
-            <span className="text-xs font-mono font-bold text-slate-500 tabular-nums">
-              ({approvedUsers.length})
+      {/* SECTION 1: PENDING & IN REVIEW */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-visible">
+        <div className="p-3 sm:p-4 border-b border-slate-200 bg-slate-50/70 rounded-t-xl space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5 min-w-0">
+              <CreditCard className="w-4 h-4 text-indigo-600 shrink-0" />
+              <span className="truncate">Pagos Pendientes / En Revisión</span>
+            </div>
+            <span className="text-[11px] font-mono font-bold text-slate-600 tabular-nums bg-slate-200/80 px-2 py-0.5 rounded-full shrink-0">
+              {pendingAndReviewUsers.length}
             </span>
           </div>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input
               type="text"
               value={feeSearch}
               onChange={(e) => setFeeSearch(e.target.value)}
-              placeholder="Buscar por nombre o cédula..."
-              className="min-h-[40px] md:min-h-[36px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900"
+              placeholder="Buscar nombre o cédula..."
+              className="min-h-[38px] w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            />
+            <MultiBatchFilter
+              batches={batches}
+              selectedBatches={selectedBatches}
+              onChange={setSelectedBatches}
+              className="w-full"
+              buttonClassName="w-full min-h-[38px] bg-white"
             />
             <select
               value={feeSort}
-              onChange={(e) => setFeeSort(e.target.value as any)}
-              className="min-h-[40px] md:min-h-[36px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800"
+              onChange={(e) => setFeeSort(e.target.value as SortOption)}
+              className="min-h-[38px] w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800"
             >
               <option value="name-asc">Nombre: A → Z</option>
               <option value="name-desc">Nombre: Z → A</option>
-              <option value="id-asc">Cédula: Menor a Mayor</option>
-              <option value="id-desc">Cédula: Mayor a Menor</option>
+              <option value="date-desc">Registro: Más recientes</option>
+              <option value="date-asc">Registro: Más antiguos</option>
+              <option value="id-asc">Cédula: Menor</option>
+              <option value="id-desc">Cédula: Mayor</option>
+              <option value="status-asc">Estado: Pendiente → Rechazado</option>
+              <option value="status-desc">Estado: Rechazado → Pendiente</option>
             </select>
           </div>
         </div>
 
-        {/* Desktop & Tablet Table */}
+        {/* Desktop Pending Table */}
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-[#0e1b29] text-slate-100 uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4">Usuario</th>
-                <th className="py-3 px-4">Cédula</th>
-                <th className="py-3 px-4">Estado Pago</th>
-                <th className="py-3 px-4">Código / Recibo</th>
-                <th className="py-3 px-4 text-right">Acciones</th>
+                <th className="py-2.5 px-3 w-12 text-center">Moneda</th>
+
+                <th onClick={() => handleSortClick('name')} className="py-2.5 px-3 cursor-pointer hover:bg-slate-800 transition-colors group">
+                  <div className="flex items-center gap-1.5">
+                    Usuario
+                    {feeSort === 'name-asc' ? <ArrowUp className="w-3 h-3 text-indigo-400" /> :
+                      feeSort === 'name-desc' ? <ArrowDown className="w-3 h-3 text-indigo-400" /> :
+                        <ArrowUpDown className="w-3 h-3 text-slate-500 group-hover:text-slate-300" />}
+                  </div>
+                </th>
+
+                <th onClick={() => handleSortClick('id')} className="py-2.5 px-3 cursor-pointer hover:bg-slate-800 transition-colors group">
+                  <div className="flex items-center gap-1.5">
+                    Cédula
+                    {feeSort === 'id-asc' ? <ArrowUp className="w-3 h-3 text-indigo-400" /> :
+                      feeSort === 'id-desc' ? <ArrowDown className="w-3 h-3 text-indigo-400" /> :
+                        <ArrowUpDown className="w-3 h-3 text-slate-500 group-hover:text-slate-300" />}
+                  </div>
+                </th>
+
+                <th onClick={() => handleSortClick('date')} className="py-2.5 px-3 cursor-pointer hover:bg-slate-800 transition-colors group">
+                  <div className="flex items-center gap-1.5">
+                    Registro
+                    {feeSort === 'date-desc' ? <ArrowDown className="w-3 h-3 text-indigo-400" /> :
+                      feeSort === 'date-asc' ? <ArrowUp className="w-3 h-3 text-indigo-400" /> :
+                        <ArrowUpDown className="w-3 h-3 text-slate-500 group-hover:text-slate-300" />}
+                  </div>
+                </th>
+
+                <th onClick={() => handleSortClick('status')} className="py-2.5 px-3 cursor-pointer hover:bg-slate-800 transition-colors group">
+                  <div className="flex items-center gap-1.5">
+                    Estado
+                    {feeSort === 'status-asc' ? <ArrowUp className="w-3 h-3 text-indigo-400" /> :
+                      feeSort === 'status-desc' ? <ArrowDown className="w-3 h-3 text-indigo-400" /> :
+                        <ArrowUpDown className="w-3 h-3 text-slate-500 group-hover:text-slate-300" />}
+                  </div>
+                </th>
+
+                <th className="py-2.5 px-3">Código / Recibo</th>
+                <th className="py-2.5 px-3 text-right">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {approvedUsers.map((u) => {
+              {paginatedPending.map((u) => {
                 const rec = feeRecords[u.id];
-                const flag = getSpanishPaymentFlag(rec?.payment_state);
+                const state = rec?.payment_state || 'unassigned';
+                const flag = getSpanishPaymentFlag(state);
+                const isOverridden = rec?.allow_unverified_payment ?? u.allowUnverifiedPayment;
+                const isProcessing = processingIds[u.id];
+
                 return (
-                  <tr key={u.id} className="hover:bg-slate-50">
-                    <td className="py-3 px-4 font-bold text-slate-900">{u.fullName}</td>
-                    <td className="py-3 px-4 font-mono tabular-nums text-slate-700">{formatIdNumber(u)}</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${flag.cls}`}>
+                  <tr key={u.id} className={`hover:bg-slate-50 transition-colors ${getRowColor(state)}`}>
+                    <td className="py-2.5 px-3 text-center align-middle">
+                      {renderFlag(rec?.payment_method)}
+                    </td>
+                    <td className="py-2.5 px-3 font-bold text-slate-900 max-w-[180px] truncate align-middle">
+                      {u.fullName}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-slate-700 whitespace-nowrap align-middle">
+                      {formatIdNumber(u)}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap align-middle text-[11px]">
+                      {formatDate(u.createdAt)}
+                    </td>
+                    <td className="py-2.5 px-3 align-middle">
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${flag.cls}`}>
                         {flag.label}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-slate-600 tabular-nums">
-                      {rec?.confirmation_code || '—'}
+                    <td className="py-2.5 px-3 font-mono text-slate-600 tabular-nums text-[11px] align-middle">
+                      {rec?.reference_code || '—'}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-2.5 px-3 align-middle">
                       <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
-                          disabled={!selectedBankId}
-                          onClick={() => handleSendBankDetails(u.id)}
-                          className="min-h-[36px] px-3 py-1 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                          disabled={isProcessing}
+                          onClick={() => handleClearPayment(u.id)}
+                          title="Anular Pago (Borrar datos de transferencia)"
+                          className="min-h-[32px] px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
                         >
-                          <Send className="w-3.5 h-3.5" />
-                          <span>Enviar Datos</span>
+                          {isProcessing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
+                          <span>Anular</span>
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleConfirmPayment(u.id)}
-                          className="min-h-[36px] px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                          onClick={() => handleToggleOverride(u.id, !isOverridden)}
+                          title={isOverridden ? "Bloquear acceso al pago" : "Habilitar pago (Override)"}
+                          className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap border transition-colors ${isOverridden
+                            ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                            : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                            }`}
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Confirmar $30</span>
+                          {isOverridden ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                          <span>{isOverridden ? 'Desbloqueado' : 'Bloqueado'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isProcessing}
+                          onClick={() => handleConfirmPayment(u.id)}
+                          className="min-h-[32px] w-[100px] flex justify-center items-center px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-[11px] font-bold gap-1 cursor-pointer whitespace-nowrap"
+                        >
+                          {isProcessing ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}
+                          <span>Confirmar</span>
                         </button>
                       </div>
                     </td>
                   </tr>
                 );
               })}
-              {approvedUsers.length === 0 && (
+              {pendingAndReviewUsers.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-400">
-                    No hay usuarios aprobados disponibles.
+                  <td colSpan={7} className="py-10 text-center text-slate-400">
+                    No hay pagos pendientes.
                   </td>
                 </tr>
               )}
@@ -430,53 +476,262 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId }) =>
           </table>
         </div>
 
-        {/* Condensed Mobile Cards (< 768px) */}
+        {/* Mobile Pending Cards */}
         <div className="md:hidden divide-y divide-slate-200">
-          {approvedUsers.map((u) => {
+          {paginatedPending.map((u) => {
             const rec = feeRecords[u.id];
-            const flag = getSpanishPaymentFlag(rec?.payment_state);
+            const state = rec?.payment_state || 'unassigned';
+            const flag = getSpanishPaymentFlag(state);
+            const isOverridden = rec?.allow_unverified_payment ?? u.allowUnverifiedPayment;
+            const isProcessing = processingIds[u.id];
+
             return (
-              <div key={u.id} className="p-3.5 space-y-2.5 bg-white">
+              <div key={u.id} className={`p-3 space-y-2 bg-white ${getRowColor(state)}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-bold text-slate-900 text-sm truncate">{u.fullName}</div>
-                    <div className="font-mono text-xs text-slate-600 tabular-nums">{formatIdNumber(u)}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-slate-900 text-sm leading-tight truncate flex items-center gap-1.5">
+                      {renderFlag(rec?.payment_method)} {u.fullName}
+                    </div>
+                    <div className="font-mono text-[11px] text-slate-600 tabular-nums mt-0.5">
+                      {formatIdNumber(u)} • {formatDate(u.createdAt)}
+                    </div>
                   </div>
-                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${flag.cls}`}>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 whitespace-nowrap ${flag.cls}`}>
                     {flag.label}
                   </span>
                 </div>
-                <div className="text-xs text-slate-600 font-mono tabular-nums">
-                  Código: {rec?.confirmation_code || '—'}
+
+                <div className="flex items-center justify-between gap-2 text-[11px] bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5">
+                  <span className="text-slate-500 font-semibold uppercase tracking-wide">Código</span>
+                  <span className="font-mono text-slate-700 tabular-nums font-bold truncate">
+                    {rec?.reference_code || '—'}
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 pt-1">
+
+                {/* Changed to grid-cols-3 to fit the new Anular button */}
+                <div className="grid grid-cols-3 gap-1">
                   <button
                     type="button"
-                    disabled={!selectedBankId}
-                    onClick={() => handleSendBankDetails(u.id)}
-                    className="min-h-[40px] px-3 py-2 bg-indigo-600 disabled:opacity-40 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                    onClick={() => handleToggleOverride(u.id, !isOverridden)}
+                    className={`min-h-[38px] px-1 py-1.5 rounded-lg text-[10px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer border ${isOverridden ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-600 border-slate-200'
+                      }`}
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Enviar Datos</span>
+                    {isOverridden ? <Unlock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                    <span>{isOverridden ? 'Desbloqueado' : 'Bloqueado'}</span>
                   </button>
+
                   <button
                     type="button"
-                    onClick={() => handleConfirmPayment(u.id)}
-                    className="min-h-[40px] px-3 py-2 bg-emerald-600 text-white rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                    disabled={isProcessing}
+                    onClick={() => handleClearPayment(u.id)}
+                    className="min-h-[38px] px-1 py-1.5 bg-red-50 text-red-600 border border-red-200 rounded-lg text-[10px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Confirmar $30</span>
+                    {isProcessing ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3" />}
+                    <span>Anular</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => handleConfirmPayment(u.id)}
+                    className="min-h-[38px] px-1 py-1.5 bg-emerald-600 text-white rounded-lg text-[10px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    {isProcessing ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}
+                    <span>Confirmar</span>
                   </button>
                 </div>
               </div>
             );
           })}
-          {approvedUsers.length === 0 && (
+          {pendingAndReviewUsers.length === 0 && (
             <div className="py-10 px-4 text-center text-xs text-slate-400">
-              No hay usuarios aprobados disponibles.
+              No hay pagos pendientes.
             </div>
           )}
         </div>
+
+        {renderPagination(pendingPage, pendingTotalPages, setPendingPage, pendingAndReviewUsers.length)}
+      </div>
+
+      {/* SECTION 2: CONFIRMED PAYMENTS */}
+      <div className="bg-white rounded-xl border border-emerald-200 shadow-sm overflow-visible mt-8">
+        <div className="p-3 sm:p-4 border-b border-emerald-200 bg-emerald-50/50 rounded-t-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="text-xs sm:text-sm font-bold text-emerald-900 flex items-center gap-1.5 min-w-0">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="truncate">Historial de Pagos Confirmados</span>
+            </div>
+            <p className="text-[11px] text-emerald-700 mt-0.5">Usuarios que han completado la tarifa de procesamiento.</p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="bg-emerald-600 text-white px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-2">
+              <DollarSign className="w-4 h-4 text-emerald-200" />
+              <div className="flex flex-col">
+                <span className="text-[10px] uppercase font-bold text-emerald-200 leading-none">Total Recaudado</span>
+                <span className="text-sm font-black tabular-nums leading-tight">${totalRecaudado.toFixed(2)}</span>
+              </div>
+            </div>
+
+            <select
+              value={confirmedSort}
+              onChange={(e) => setConfirmedSort(e.target.value as SortOption)}
+              className="min-h-[38px] px-3 py-1.5 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+            >
+              <option value="date-desc">Verificación: Reciente</option>
+              <option value="date-asc">Verificación: Antigua</option>
+              <option value="name-asc">Nombre: A → Z</option>
+              <option value="name-desc">Nombre: Z → A</option>
+              <option value="id-asc">Cédula: Menor</option>
+              <option value="id-desc">Cédula: Mayor</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Desktop Confirmed Table */}
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-emerald-900 text-emerald-50 uppercase tracking-wider text-[11px]">
+                <th className="py-2.5 px-3 w-12 text-center">Moneda</th>
+
+                <th onClick={() => handleConfirmedSortClick('name')} className="py-2.5 px-3 cursor-pointer hover:bg-emerald-800 transition-colors group">
+                  <div className="flex items-center gap-1.5">
+                    Usuario
+                    {confirmedSort === 'name-asc' ? <ArrowUp className="w-3 h-3 text-emerald-300" /> :
+                      confirmedSort === 'name-desc' ? <ArrowDown className="w-3 h-3 text-emerald-300" /> :
+                        <ArrowUpDown className="w-3 h-3 text-emerald-600 group-hover:text-emerald-400" />}
+                  </div>
+                </th>
+
+                <th onClick={() => handleConfirmedSortClick('id')} className="py-2.5 px-3 cursor-pointer hover:bg-emerald-800 transition-colors group">
+                  <div className="flex items-center gap-1.5">
+                    Cédula
+                    {confirmedSort === 'id-asc' ? <ArrowUp className="w-3 h-3 text-emerald-300" /> :
+                      confirmedSort === 'id-desc' ? <ArrowDown className="w-3 h-3 text-emerald-300" /> :
+                        <ArrowUpDown className="w-3 h-3 text-emerald-600 group-hover:text-emerald-400" />}
+                  </div>
+                </th>
+
+                <th className="py-2.5 px-3">Fecha Pago</th>
+
+                <th onClick={() => handleConfirmedSortClick('date')} className="py-2.5 px-3 cursor-pointer hover:bg-emerald-800 transition-colors group">
+                  <div className="flex items-center gap-1.5">
+                    F. Verificado
+                    {confirmedSort === 'date-desc' ? <ArrowDown className="w-3 h-3 text-emerald-300" /> :
+                      confirmedSort === 'date-asc' ? <ArrowUp className="w-3 h-3 text-emerald-300" /> :
+                        <ArrowUpDown className="w-3 h-3 text-emerald-600 group-hover:text-emerald-400" />}
+                  </div>
+                </th>
+
+                <th className="py-2.5 px-3">Referencia</th>
+                <th className="py-2.5 px-3 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-emerald-100 bg-emerald-50/10">
+              {paginatedApproved.map((u) => {
+                const rec = feeRecords[u.id];
+                const isProcessing = processingIds[u.id];
+
+                return (
+                  <tr key={u.id} className="hover:bg-emerald-50/50 transition-colors">
+                    <td className="py-2.5 px-3 text-center align-middle">
+                      {renderFlag(rec?.payment_method)}
+                    </td>
+                    <td className="py-2.5 px-3 font-bold text-slate-900 max-w-[180px] truncate align-middle">
+                      {u.fullName}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono tabular-nums text-slate-700 whitespace-nowrap align-middle">
+                      {formatIdNumber(u)}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap align-middle">
+                      {formatDate(rec?.payment_date)}
+                    </td>
+                    <td className="py-2.5 px-3 text-emerald-700 font-semibold whitespace-nowrap align-middle">
+                      {formatDate(rec?.confirmed_at)}
+                    </td>
+                    <td className="py-2.5 px-3 font-mono text-slate-600 tabular-nums text-[11px] align-middle">
+                      {rec?.reference_code || '—'}
+                    </td>
+                    <td className="py-2.5 px-3 align-middle text-right">
+                      <button
+                        type="button"
+                        disabled={isProcessing}
+                        onClick={() => handleRevertPayment(u.id)}
+                        title="Revertir a En Revisión"
+                        className="min-h-[32px] px-2.5 py-1 bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors disabled:opacity-50"
+                      >
+                        {isProcessing ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
+                        <span>Revertir</span>
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {approvedUsers.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-emerald-700/50">
+                    Aún no hay pagos confirmados.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile Confirmed Cards */}
+        <div className="md:hidden divide-y divide-emerald-100 bg-emerald-50/10">
+          {paginatedApproved.map((u) => {
+            const rec = feeRecords[u.id];
+            const isProcessing = processingIds[u.id];
+
+            return (
+              <div key={u.id} className="p-3 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-slate-900 text-sm leading-tight truncate flex items-center gap-1.5">
+                      {renderFlag(rec?.payment_method)} {u.fullName}
+                    </div>
+                    <div className="font-mono text-[11px] text-slate-600 tabular-nums mt-0.5">
+                      {formatIdNumber(u)}
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 whitespace-nowrap bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    realizado
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-[11px] bg-white border border-emerald-100 rounded-lg p-2.5">
+                  <div>
+                    <span className="text-slate-500 font-semibold uppercase block text-[9px]">Ref</span>
+                    <span className="font-mono text-slate-700 font-bold truncate block">{rec?.reference_code || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 font-semibold uppercase block text-[9px]">F. Verificación</span>
+                    <span className="text-emerald-700 font-bold block">{formatDate(rec?.confirmed_at)}</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={() => handleRevertPayment(u.id)}
+                  className="w-full min-h-[38px] px-2 py-1.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isProcessing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                  <span>Revertir a En Revisión</span>
+                </button>
+              </div>
+            );
+          })}
+          {approvedUsers.length === 0 && (
+            <div className="py-10 px-4 text-center text-xs text-emerald-700/50">
+              Aún no hay pagos confirmados.
+            </div>
+          )}
+        </div>
+
+        {renderPagination(approvedPage, approvedTotalPages, setApprovedPage, approvedUsers.length)}
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import { AppUser, PaymentBatch, UserRole, VerificationStatus } from '@/lib/types
 import { UserTable } from './UserTable';
 import { UserMobileCards } from './UserMobileCards';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
+import { MultiBatchFilter, matchesBatchFilter } from './MultiBatchFilter';
 
 type SortOption = 'name-asc' | 'name-desc' | 'date-desc' | 'date-asc' | 'id-asc' | 'id-desc' | 'status';
 
@@ -47,7 +48,7 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
     const [searchQuery, setSearchQuery] = useState('');
     const [roleFilter, setRoleFilter] = useState<UserRole[]>([]);
     const [statusFilter, setStatusFilter] = useState<string>('todos');
-    const [batchFilter, setBatchFilter] = useState<string>('todos');
+    const [batchFilter, setBatchFilter] = useState<string[]>([]);
     const [onlyVisibleFilter, setOnlyVisibleFilter] = useState(false);
     const [sortBy, setSortBy] = useState<SortOption>('name-asc');
 
@@ -96,7 +97,7 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
             return;
         }
         setCurrentPage(1);
-    }, [hasHydrated, searchQuery, roleFilter, statusFilter, sortBy, itemsPerPage]);
+    }, [hasHydrated, searchQuery, roleFilter, statusFilter, batchFilter, onlyVisibleFilter, sortBy, itemsPerPage]);
 
     const totalUsers = users.length;
     const pendingReviews = users.filter((u) => u.status === 'pendiente').length;
@@ -112,7 +113,7 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
             const matchesSearch = !rawSearch || u.email.toLowerCase().includes(rawSearch) || u.fullName.toLowerCase().includes(rawSearch) || formattedId.includes(rawSearch) || u.phone.toLowerCase().includes(rawSearch) || (cleanDigits.length > 0 && u.idNumber.replace(/\D/g, '').includes(cleanDigits));
             const matchesRole = roleFilter.length === 0 || roleFilter.includes(u.role);
             const matchesStatus = statusFilter === 'todos' || u.status === statusFilter;
-            const matchesBatch = batchFilter === 'todos' || (batchFilter === 'unassigned' ? !u.batchId : u.batchId === batchFilter);
+            const matchesBatch = matchesBatchFilter(u.batchId, batchFilter);
             const matchesVisible = !onlyVisibleFilter || u.visibleToViewers;
             return matchesSearch && matchesRole && matchesStatus && matchesBatch && matchesVisible;
         });
@@ -121,8 +122,10 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
             switch (sortBy) {
                 case 'name-asc': return a.fullName.localeCompare(b.fullName, 'es');
                 case 'name-desc': return b.fullName.localeCompare(a.fullName, 'es');
+                // Add these two cases:
                 case 'date-desc': return (b.createdAt || '').localeCompare(a.createdAt || '');
                 case 'date-asc': return (a.createdAt || '').localeCompare(b.createdAt || '');
+
                 case 'id-asc': return (parseInt(a.idNumber.replace(/\D/g, '')) || 0) - (parseInt(b.idNumber.replace(/\D/g, '')) || 0);
                 case 'id-desc': return (parseInt(b.idNumber.replace(/\D/g, '')) || 0) - (parseInt(a.idNumber.replace(/\D/g, '')) || 0);
                 case 'status': return a.status.localeCompare(b.status);
@@ -209,11 +212,12 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
                             <option value="aprobado">Aprobados</option>
                             <option value="rechazado">Rechazados</option>
                         </select>
-                        <select value={batchFilter} onChange={(e) => setBatchFilter(e.target.value)} className="h-full px-2 bg-slate-50 border border-slate-300 rounded-lg text-[11px] font-semibold text-slate-700 cursor-pointer">
-                            <option value="todos">Lotes</option>
-                            <option value="unassigned">Sin Lote</option>
-                            {batches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                        </select>
+                        <MultiBatchFilter
+                            batches={batches}
+                            selectedBatches={batchFilter}
+                            onChange={setBatchFilter}
+                            className="h-full"
+                        />
                         <button type="button" onClick={() => setOnlyVisibleFilter(!onlyVisibleFilter)} className={`h-full px-2 rounded-lg text-[11px] font-bold border transition-colors ${onlyVisibleFilter ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-300'}`} title="Solo Visibles">
                             <Eye className="w-3.5 h-3.5" />
                         </button>
@@ -243,10 +247,13 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
 
                     <div className="flex items-center gap-2">
                         <select value={sortBy} onChange={(e) => setSortBy(e.target.value as SortOption)} className="px-1.5 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-semibold cursor-pointer">
-                            <option value="name-asc">Orden: A → Z</option>
-                            <option value="name-desc">Orden: Z → A</option>
+                            <option value="name-asc">Nombre: A → Z</option>
+                            <option value="name-desc">Nombre: Z → A</option>
+                            <option value="date-desc">Registro: Más recientes</option>
+                            <option value="date-asc">Registro: Más antiguos</option>
                             <option value="id-asc">Cédula: Menor</option>
                             <option value="id-desc">Cédula: Mayor</option>
+                            <option value="status">Estado</option>
                         </select>
 
                         <div className="flex items-center gap-1">
@@ -339,10 +346,11 @@ export const UserManagementTab: React.FC<UserManagementTabProps> = ({
                 selectedUserIds={selectedUserIds}
                 onToggleSelectAll={handleToggleSelectAllPage}
                 onToggleSelectUser={(id: string) => setSelectedUserIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])}
-                onSort={(type: 'name' | 'id' | 'status') => {
+                onSort={(type: 'name' | 'id' | 'status' | 'date') => {
                     if (type === 'name') setSortBy(prev => prev === 'name-asc' ? 'name-desc' : 'name-asc');
                     if (type === 'id') setSortBy(prev => prev === 'id-asc' ? 'id-desc' : 'id-asc');
                     if (type === 'status') setSortBy('status');
+                    if (type === 'date') setSortBy(prev => prev === 'date-desc' ? 'date-asc' : 'date-desc');
                 }}
                 sortBy={sortBy}
                 onEditUser={setEditingUser}

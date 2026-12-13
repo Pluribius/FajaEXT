@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-    Building2, Copy, Check, Clock, CheckCircle2, AlertCircle, Lock
+    Building2, Copy, Check, Clock, CheckCircle2, AlertCircle, Lock, Edit3
 } from 'lucide-react';
 import { AppUser } from '@/lib/types';
 import { getDailyExchangeRate } from '@/lib/currency';
@@ -26,14 +26,23 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
     onUpload
 }) => {
     // --- State ---
-    const [method, setMethod] = useState<'local' | 'zelle'>('local');
-    const [status, setStatus] = useState<'unpaid' | 'pending' | 'approved'>(
-        step3Complete ? 'approved' : 'unpaid'
+    // 1. Initialize method based on what's saved in the DB (if any)
+    const [method, setMethod] = useState<'local' | 'zelle'>(
+        currentUser.payment_method === 'zelle' ? 'zelle' : 'local'
     );
 
-    // Form State
-    const [referenceCode, setReferenceCode] = useState('');
-    const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
+    // 2. Initialize status
+    const [status, setStatus] = useState<'unpaid' | 'pending' | 'approved'>(
+        currentUser.payment_state === 'approved' || currentUser.payment_state === 'completed' ? 'approved' :
+            currentUser.payment_state === 'pending_review' ? 'pending' :
+                'unpaid'
+    );
+
+    // 3. Initialize form fields with current DB values (Fixes the "Cannot redeclare" error by having only ONE declaration)
+    const [referenceCode, setReferenceCode] = useState(currentUser.reference_code || '');
+    const [paymentDate, setPaymentDate] = useState(
+        currentUser.payment_date || new Date().toISOString().split('T')[0]
+    );
 
     // UI State
     const [copied, setCopied] = useState(false);
@@ -46,7 +55,7 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
     const [isLoadingRate, setIsLoadingRate] = useState(true);
 
     // Security Check
-    const isUserVerified = currentUser.status === 'aprobado';
+    const canAccessPayment = currentUser.status === 'aprobado' || Boolean(currentUser.allowUnverifiedPayment);
 
     // --- Effects ---
     useEffect(() => {
@@ -85,13 +94,12 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
     const handleSubmit = async () => {
         setErrorMsg(null);
 
-        // ONLY Validate Code and Date
-        if (!referenceCode.trim() || referenceCode.length < 4) {
-            setErrorMsg('Ingresa un número de referencia válido (mín. 4 caracteres).');
+        if (method === 'local' && !exchangeRate) {
+            setErrorMsg('Esperando la tasa de cambio...');
             return;
         }
-        if (!paymentDate) {
-            setErrorMsg('Debes seleccionar la fecha en que realizaste el pago.');
+        if (!referenceCode.trim() || referenceCode.length < 4) {
+            setErrorMsg('Ingresa un número de referencia válido.');
             return;
         }
 
@@ -115,6 +123,12 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
         }
     };
 
+    const handleEditTransfer = () => {
+        setStatus('unpaid');
+        setErrorMsg(null);
+        // Since state is already initialized from currentUser, we don't need to set it again here.
+    };
+
     // --- Render Helpers ---
     const isZelle = method === 'zelle';
     const accentColor = isZelle ? 'text-[#6f42c1]' : 'text-[#00439c]';
@@ -122,12 +136,14 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
     const accentBorder = isZelle ? 'border-[#6f42c1]' : 'border-[#00439c]';
     const accentRing = isZelle ? 'focus:border-[#6f42c1]' : 'focus:border-[#00439c]';
 
+    // ... (The rest of your return JSX remains exactly the same) ...
+
     return (
         <div className="bg-white rounded-2xl p-6 shadow-lg border border-white/10 flex-1 flex flex-col text-[#0e1b29]">
             {/* Header */}
             <div className="flex justify-between items-center mb-4">
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest">Datos de Pago</h3>
-                {status === 'unpaid' && isUserVerified && (
+                {status === 'unpaid' && canAccessPayment && (
                     <span className="px-2 py-0.5 bg-[#d9251d] text-white text-[10px] font-bold rounded shadow-sm">Pendiente</span>
                 )}
                 {status === 'pending' && (
@@ -139,7 +155,7 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
             </div>
 
             {/* 1. LOCKED STATE */}
-            {!isUserVerified && (
+            {!canAccessPayment && (
                 <div className="flex-1 flex flex-col items-center justify-center text-center p-4">
                     <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mb-4">
                         <Lock className="w-8 h-8 text-slate-400" />
@@ -155,8 +171,15 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
             )}
 
             {/* 2. UNPAID STATE */}
-            {isUserVerified && status === 'unpaid' && (
+            {canAccessPayment && status === 'unpaid' && (
                 <div className="flex-1 flex flex-col">
+                    {/* ADD THIS NOTICE */}
+                    {currentUser.status !== 'aprobado' && (
+                        <div className="mb-4 p-2.5 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                            <span>Pago habilitado por un administrador mientras tu expediente sigue en revisión.</span>
+                        </div>
+                    )}
                     <p className="text-xs text-slate-500 mb-4">
                         Para procesar tu trámite, realiza un pago de <strong className="text-[#0e1b29]">$30.00</strong> utilizando cualquiera de los siguientes métodos y registra tu código de referencia.
                     </p>
@@ -278,8 +301,8 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
                             onClick={handleSubmit}
                             disabled={isSubmitting || !referenceCode || !paymentDate}
                             className={`w-full py-3 rounded-xl flex items-center justify-center gap-2 font-bold text-sm transition-all shadow-sm ${isSubmitting || !referenceCode || !paymentDate
-                                    ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                                    : `${accentBg} hover:opacity-90 text-white cursor-pointer`
+                                ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                                : `${accentBg} hover:opacity-90 text-white cursor-pointer`
                                 }`}
                         >
                             {isSubmitting ? <Clock className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
@@ -289,7 +312,6 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
                 </div>
             )}
 
-            {/* 3. PENDING / APPROVED STATE */}
             {(status === 'pending' || status === 'approved') && (
                 <div className="flex-1 flex flex-col items-center justify-center text-center p-4">
                     <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${status === 'approved' ? 'bg-emerald-100' : 'bg-amber-100'}`}>
@@ -306,11 +328,24 @@ export const PortalPayment: React.FC<PortalPaymentProps> = ({
                             ? 'Hemos confirmado la recepción de tu pago. Tu proceso continúa.'
                             : 'Tu código de referencia ha sido registrado. Un administrador está verificando la transacción en el banco. Este proceso puede tardar unas horas.'}
                     </p>
+
                     {status === 'pending' && (
-                        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border bg-amber-50 text-amber-700 border-amber-200">
-                            <Clock className="w-4 h-4" /> Pendiente por Revisión
+                        <div className="flex flex-col items-center gap-3 w-full">
+                            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border bg-amber-50 text-amber-700 border-amber-200">
+                                <Clock className="w-4 h-4" /> Pendiente por Revisión
+                            </div>
+
+                            {/* NEW: Edit Button */}
+                            <button
+                                onClick={handleEditTransfer}
+                                className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors border border-slate-200"
+                            >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                Corregir Datos de Transferencia
+                            </button>
                         </div>
                     )}
+
                     {status === 'approved' && (
                         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">
                             <CheckCircle2 className="w-4 h-4" /> Confirmado

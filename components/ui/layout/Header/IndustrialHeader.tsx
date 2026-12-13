@@ -10,6 +10,7 @@ import { HeaderNav } from './HeaderNav';
 import { HeaderActions } from './HeaderActions';
 import { getRoleHomeLabel, getRoleHomeRoute, isLandingRoute } from './HeaderConfig';
 import { getDashboardHubCards } from '@/components/admin/AdminMetrics';
+import { AccountSettingsModal } from './AccountSettingsModal'; // <-- Global Import
 
 export const IndustrialHeader = () => {
   const {
@@ -20,6 +21,10 @@ export const IndustrialHeader = () => {
     openAuthModal,
     activeView,
     setActiveView,
+    // NEW: Pull global modal state from context
+    isAccountSettingsOpen,
+    closeAccountSettings,
+    refreshSupabaseUsers,
   } = useApp();
 
   const pathname = usePathname();
@@ -132,8 +137,8 @@ export const IndustrialHeader = () => {
                       href={card.href}
                       onClick={() => setMobileMenuOpen(false)}
                       className={`p-3 rounded-xl border flex items-center justify-between gap-2.5 transition-colors ${isActive
-                          ? 'bg-slate-50 border-[#d9251d]'
-                          : 'bg-white border-slate-200 hover:bg-slate-50'
+                        ? 'bg-slate-50 border-[#d9251d]'
+                        : 'bg-white border-slate-200 hover:bg-slate-50'
                         }`}
                     >
                       <div className="min-w-0 text-left">
@@ -208,6 +213,16 @@ export const IndustrialHeader = () => {
             )}
           </aside>
         </div>
+      )}
+
+      {/* GLOBAL RENDER: Only mounts once across the whole app */}
+      {currentUser && (
+        <AccountSettingsModal
+          isOpen={isAccountSettingsOpen}
+          onClose={closeAccountSettings}
+          currentUser={currentUser}
+          refreshSupabaseUsers={refreshSupabaseUsers}
+        />
       )}
     </>
   );

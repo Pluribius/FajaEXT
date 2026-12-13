@@ -5,6 +5,7 @@ import { LogOut, User, Settings, ChevronDown } from 'lucide-react';
 import { AppUser } from '@/lib/types';
 import { getRoleBadgeText } from './HeaderConfig';
 import Link from 'next/link';
+import { useApp } from '@/components/auth/AppContext';
 
 interface UserDropdownProps {
     currentUser: AppUser;
@@ -14,6 +15,9 @@ interface UserDropdownProps {
 export const UserDropdown: React.FC<UserDropdownProps> = ({ currentUser, logout }) => {
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
+
+    // Pull the global trigger from context
+    const { openAccountSettings } = useApp();
 
     // Close dropdown when clicking outside
     useEffect(() => {
@@ -66,7 +70,15 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ currentUser, logout 
                             <User className="w-4 h-4 text-slate-400" />
                             Mi Expediente
                         </Link>
-                        <button type="button" className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded-lg transition-colors text-left">
+
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setIsOpen(false);
+                                openAccountSettings(); // <-- Triggers global modal
+                            }}
+                            className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 rounded-lg transition-colors text-left"
+                        >
                             <Settings className="w-4 h-4 text-slate-400" />
                             Ajustes de Cuenta
                         </button>

@@ -30,8 +30,9 @@ export async function getUsersFromSupabase(): Promise<{
   users: AppUser[];
   error?: string;
 }> {
-  try {
-    if (typeof window !== 'undefined') {
+  // 1. Attempt to fetch from the optimized API route first
+  if (typeof window !== 'undefined') {
+    try {
       const res = await fetch('/api/admin/users', { cache: 'no-store' });
       if (res.ok) {
         const json = await res.json();
@@ -39,8 +40,15 @@ export async function getUsersFromSupabase(): Promise<{
           return { success: true, users: json.users };
         }
       }
+    } catch (apiErr) {
+      // Silently log that the API failed, but DO NOT return.
+      // This allows the code to fall through to the direct Supabase query below.
+      console.debug('[Supabase] API fetch failed (likely server restart). Falling back to direct query...');
     }
+  }
 
+  // 2. Fallback: Direct Supabase Query
+  try {
     const { data, error } = await supabase
       .from('users_info')
       .select('*, contact_info(*), documents(*), verification_status(*), payment_status(*)')
@@ -62,7 +70,7 @@ export async function getUsersFromSupabase(): Promise<{
 
     return { success: true, users: convertedUsers };
   } catch (err: any) {
-    console.error('[Supabase] Exception fetching users:', err);
+    console.error('[Supabase] Fatal exception fetching users:', err);
     return { success: false, users: [], error: err?.message || 'Error de conexión' };
   }
 }
@@ -108,8 +116,13 @@ export async function getProfileById(id: string): Promise<AppUser | null> {
                 }
               }
             }
-          } catch (fetchErr) {
-            console.warn('[Supabase] Fallback fetch failed:', fetchErr);
+          } catch (fetchErr: any) {
+            // Suppress 'Failed to fetch' errors since this is just a fallback
+            if (fetchErr.name === 'TypeError' && fetchErr.message === 'Failed to fetch') {
+              console.debug('[Supabase] Fallback fetch aborted or unreachable (Network Error)');
+            } else {
+              console.warn('[Supabase] Fallback fetch failed:', fetchErr);
+            }
           }
         }
 

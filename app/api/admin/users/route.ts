@@ -160,16 +160,19 @@ export async function PATCH(req: NextRequest) {
           });
       }
     }
-
-    // 5. Update documents table (id_document_url) if idPhotoUrl is specified
+    
+   // 5. Update documents table (id_document_url and work_proof_url)
     const idPhotoUrl = body.idPhotoUrl || body.id_document_url;
-    if (idPhotoUrl !== undefined) {
+    const workProofUrl = body.workProofUrl || body.work_proof_url;
+
+    if (idPhotoUrl !== undefined || workProofUrl !== undefined) {
       for (const id of targetIds) {
         await supabase
           .from('documents')
           .upsert({
             id,
-            id_document_url: idPhotoUrl,
+            ...(idPhotoUrl !== undefined ? { id_document_url: idPhotoUrl } : {}),
+            ...(workProofUrl !== undefined ? { work_proof_url: workProofUrl } : {}), // <-- ADD THIS
           });
       }
     }

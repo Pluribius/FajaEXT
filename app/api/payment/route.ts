@@ -15,14 +15,14 @@ export async function POST(req: Request) {
         const body = await req.json();
         const {
             userId,
-            userEmail, // We need this from the frontend!
+            userEmail,
             referenceCode,
             method,
             amountPaid,
             currency,
             paymentDate,
             exchangeRateUsed,
-            fullName // Pass this from frontend too
+            fullName
         } = body;
 
         // 1. BASIC VALIDATION
@@ -38,7 +38,6 @@ export async function POST(req: Request) {
         // ==========================================
         // 2. ENSURE USER EXISTS IN users_info
         // ==========================================
-        // Check if user exists in users_info
         const { data: existingUser } = await supabase
             .from('users_info')
             .select('id')
@@ -47,7 +46,6 @@ export async function POST(req: Request) {
 
         let finalUserId = userId;
 
-        // If they don't exist, create a minimal profile (using email as fallback)
         if (!existingUser) {
             console.log(`[Payment API] Creating missing users_info record for ID: ${userId}`);
             const nameParts = (fullName || 'Usuario Pendiente').split(' ');
@@ -56,7 +54,7 @@ export async function POST(req: Request) {
                 id: userId,
                 first_name: nameParts[0] || 'Usuario',
                 last_name: nameParts.slice(1).join(' ') || 'Registrado',
-                id_number: `TEMP-${Date.now()}`, // Temp value to satisfy NOT NULL UNIQUE
+                id_number: `TEMP-${Date.now()}`,
                 role: 'user',
                 ID_Type: true
             });
@@ -65,7 +63,6 @@ export async function POST(req: Request) {
                 throw new Error(`No se pudo crear el usuario en users_info: ${insertUserError.message}`);
             }
 
-            // Also create contact_info if missing
             if (userEmail) {
                 await supabase.from('contact_info').insert({
                     id: userId,
@@ -84,9 +81,14 @@ export async function POST(req: Request) {
             .eq('reference_code', referenceCode.trim())
             .maybeSingle();
 
-        if (existingPayment && (existingPayment.payment_state === 'pending_review' || existingPayment.payment_state === 'approved')) {
+        // Only reject if the code exists AND belongs to a DIFFERENT user
+        if (
+            existingPayment &&
+            existingPayment.id !== finalUserId &&
+            (existingPayment.payment_state === 'pending_review' || existingPayment.payment_state === 'approved')
+        ) {
             return NextResponse.json(
-                { success: false, error: 'Este código de confirmación ya ha sido registrado.' },
+                { success: false, error: 'Este código de confirmación ya ha sido registrado por otro usuario.' },
                 { status: 409 }
             );
         }
@@ -101,7 +103,6 @@ export async function POST(req: Request) {
                 payment_state: 'pending_review',
                 payment_method: method,
                 reference_code: referenceCode.trim(),
-                amount_paid: amountPaid,
                 currency_paid: currency,
                 payment_date: paymentDate,
                 exchange_rate_used: exchangeRateUsed || null,

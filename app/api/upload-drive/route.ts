@@ -59,11 +59,26 @@ export async function POST(req: NextRequest) {
 
     const fileId = driveResponse.data.id;
 
+    // FIX: Ensure fileId is a string before making the file public
+    if (!fileId) {
+      throw new Error('Google Drive no devolvió un ID de archivo válido.');
+    }
+
+    // Make file publicly readable by anyone with the link
+    await drive.permissions.create({
+      fileId: fileId, // Now guaranteed to be a string
+      requestBody: {
+        role: 'reader',
+        type: 'anyone',
+      },
+    });
+
+    const isPdfStr = isPdf ? '?pdf=true' : '';
+
     return NextResponse.json({
       success: true,
       fileId,
-      // Use the direct googleusercontent URL for better embedding
-      url: `https://lh3.googleusercontent.com/d/${fileId}`,
+      url: `https://lh3.googleusercontent.com/d/${fileId}${isPdfStr}`, // Append ?pdf=true for PDFs
       webViewLink: driveResponse.data.webViewLink,
     });
 
