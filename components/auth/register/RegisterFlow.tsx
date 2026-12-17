@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '@/components/auth/AppContext';
+import { supabase } from '@/lib/supabase';
 import { validateAndCompressIdImage } from '@/lib/imageValidation';
 import { Step0_EULA } from './Step0_EULA';
 import { Step1_Identity } from './Step1_Identity';
@@ -14,7 +15,7 @@ import { PartialMatchLock } from './PartialMatchLock'; // <--- Imported
 const REG_DRAFT_KEY = 'fajaext_registration_draft_v1';
 
 export const RegisterFlow = () => {
-    const { register, users } = useApp();
+    const { register, updateUser, users } = useApp();
     const [regStage, setRegStage] = useState<number>(0);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,19 +49,18 @@ export const RegisterFlow = () => {
                 if (typeof d.fullName === 'string') setFullName(d.fullName);
                 if (typeof d.phone === 'string') setPhone(d.phone);
                 if (typeof d.company === 'string') setCompany(d.company);
-                if (typeof d.idPhotoUrl === 'string') setIdPhotoUrl(d.idPhotoUrl);
-                if (typeof d.workProofUrl === 'string') setWorkProofUrl(d.workProofUrl);
             }
         } catch { }
     }, []);
 
     useEffect(() => {
         try {
+            // Keep selected document files in memory only; never persist Base64 previews or trigger Drive uploads early
             localStorage.setItem(REG_DRAFT_KEY, JSON.stringify({
-                regStage, email, idType, idNumber, fullName, phone, company, idPhotoUrl, workProofUrl,
+                regStage, email, idType, idNumber, fullName, phone, company,
             }));
         } catch { }
-    }, [regStage, email, idType, idNumber, fullName, phone, company, idPhotoUrl, workProofUrl]);
+    }, [regStage, email, idType, idNumber, fullName, phone, company]);
 
     // File Handlers
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -128,36 +128,88 @@ export const RegisterFlow = () => {
         if (password !== confirmPassword) return setErrorMsg('Las contraseñas no coinciden.');
 
         setIsSubmitting(true);
+
+        // 1. Register user first; NEVER upload to Google Drive unless registration succeeds
+        const res = await register({
+            fullName,
+            email,
+            phone,
+            idNumber,
+            idType,
+            idPhotoUrl: '',
+            workProofUrl: '',
+            company,
+            password,
+        });
+
+        if (!res.success) {
+            setIsSubmitting(false);
+            return setErrorMsg(res.error || 'Error al registrar.');
+        }
+
+        localStorage.removeItem(REG_DRAFT_KEY);
+
+        // 2. Registration succeeded — resolve the new user ID and upload held documents to Drive
+        let createdUserId: string | undefined;
+        try {
+            const { data: authData } = await supabase.auth.getUser();
+            createdUserId = authData?.user?.id;
+        } catch { }
+        if (!createdUserId) {
+            try {
+                const rawCurrent = localStorage.getItem('fajaext_current_user');
+                if (rawCurrent) createdUserId = JSON.parse(rawCurrent)?.id;
+            } catch { }
+        }
+
         let finalIdPhotoUrl = idPhotoUrl;
         let finalWorkProofUrl = workProofUrl;
 
         try {
             if (idPhotoUrl.startsWith('data:')) {
-                const res = await fetch('/api/upload-drive', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl: idPhotoUrl, docType: 'cedula', idNumber, fullName, extension: 'jpg' }) });
-                const json = await res.json();
-                if (!json.success) throw new Error(json.error);
+                const uploadRes = await fetch('/api/upload-drive', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        dataUrl: idPhotoUrl,
+                        docType: 'cedula',
+                        idNumber,
+                        fullName,
+                        extension: 'jpg',
+                    }),
+                });
+                const json = await uploadRes.json();
+                if (!uploadRes.ok || !json.success) throw new Error(json.error || 'Error subiendo cédula');
                 finalIdPhotoUrl = json.url;
             }
             if (workProofUrl && workProofUrl.startsWith('data:')) {
-                const res = await fetch('/api/upload-drive', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl: workProofUrl, docType: 'banavih', idNumber, fullName, extension: workProofUrl.includes('pdf') ? 'pdf' : 'jpg' }) });
-                const json = await res.json();
-                if (!json.success) throw new Error(json.error);
+                const isPdf = workProofUrl.startsWith('data:application/pdf') || workProofUrl.includes('pdf');
+                const uploadRes = await fetch('/api/upload-drive', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        dataUrl: workProofUrl,
+                        docType: 'banavih',
+                        idNumber,
+                        fullName,
+                        extension: isPdf ? 'pdf' : 'jpg',
+                    }),
+                });
+                const json = await uploadRes.json();
+                if (!uploadRes.ok || !json.success) throw new Error(json.error || 'Error subiendo BANAVIH');
                 finalWorkProofUrl = json.url;
             }
+
+            if (createdUserId && (finalIdPhotoUrl || finalWorkProofUrl)) {
+                await updateUser(createdUserId, {
+                    ...(finalIdPhotoUrl ? { idPhotoUrl: finalIdPhotoUrl } : {}),
+                    ...(finalWorkProofUrl ? { workProofUrl: finalWorkProofUrl } : {}),
+                });
+            }
         } catch (err: any) {
+            console.error('[RegisterFlow] Post-registration Drive upload error:', err);
+        } finally {
             setIsSubmitting(false);
-            return setErrorMsg(err.message || 'Error al subir documentos.');
-        }
-
-        const res = await register({
-            fullName, email, phone, idNumber, idType, idPhotoUrl: finalIdPhotoUrl, workProofUrl: finalWorkProofUrl, company, password,
-        });
-        setIsSubmitting(false);
-
-        if (res.success) {
-            localStorage.removeItem(REG_DRAFT_KEY);
-        } else {
-            setErrorMsg(res.error || 'Error al registrar.');
         }
     };
 

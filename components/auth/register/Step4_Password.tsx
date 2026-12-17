@@ -9,14 +9,14 @@ export const Step4_Password = ({ password, setPassword, confirmPassword, setConf
             <div>
                 <label className="block text-xs font-bold uppercase mb-1">Contraseña *</label>
                 <div className="relative">
-                    <input type={show1 ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full min-h-[44px] pl-3 pr-10 py-2 border rounded-lg text-sm" />
+                    <input type={show1 ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full min-h-[44px] pl-3 pr-10 py-2 border rounded-lg text-sm" />
                     <button type="button" onClick={() => setShow1(!show1)} className="absolute right-3 top-1/2 -translate-y-1/2">{show1 ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
                 </div>
             </div>
             <div>
                 <label className="block text-xs font-bold uppercase mb-1">Confirmar Contraseña *</label>
                 <div className="relative">
-                    <input type={show2 ? 'text' : 'password'} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full min-h-[44px] pl-3 pr-10 py-2 border rounded-lg text-sm" />
+                    <input type={show2 ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full min-h-[44px] pl-3 pr-10 py-2 border rounded-lg text-sm" />
                     <button type="button" onClick={() => setShow2(!show2)} className="absolute right-3 top-1/2 -translate-y-1/2">{show2 ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
                 </div>
             </div>

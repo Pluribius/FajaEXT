@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, FileCheck, ExternalLink, Check, RotateCw, Upload, Crop } from 'lucide-react';
+import { X, FileCheck, ExternalLink, Check, RotateCw, Upload, Crop, FileText, Loader2 } from 'lucide-react';
 import { AppUser, VerificationStatus, formatIdNumber } from '@/lib/types';
 import { DocumentImage } from '@/lib/DocumentImage';
-import { getOriginalDocumentUrl } from '@/lib/documentUtils';
+import { getOriginalDocumentUrl, isPdfDocument } from '@/lib/documentUtils';
 import { ImageCropperModal } from '@/components/ui/ImageCropperModal';
 
 interface ReviewDocModalProps {
@@ -30,6 +30,7 @@ export const ReviewDocModal: React.FC<ReviewDocModalProps> = ({
 
     const [isCropping, setIsCropping] = useState(false);
     const [isSavingCrop, setIsSavingCrop] = useState(false);
+    const [isUploadingNew, setIsUploadingNew] = useState(false);
 
     useEffect(() => {
         if (reviewingUser) {
@@ -41,6 +42,33 @@ export const ReviewDocModal: React.FC<ReviewDocModalProps> = ({
     if (!reviewingUser) return null;
 
     const activeDocUrl = activeDocType === 'id' ? reviewingUser.idPhotoUrl : reviewingUser.workProofUrl;
+    const isPdf = isPdfDocument(activeDocUrl);
+
+    const uploadToDriveAndSave = async (dataUrl: string, targetDocType: 'id' | 'work_proof') => {
+        if (!onUpdatePicture) return;
+        let finalUrl = dataUrl;
+        if (dataUrl.startsWith('data:')) {
+            const isPdfFile = dataUrl.startsWith('data:application/pdf');
+            const driveDocType = targetDocType === 'work_proof' ? 'banavih' : 'cedula';
+            const res = await fetch('/api/upload-drive', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    dataUrl,
+                    docType: driveDocType,
+                    idNumber: reviewingUser.idNumber,
+                    fullName: reviewingUser.fullName,
+                    extension: isPdfFile ? 'pdf' : 'jpg',
+                }),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success || !json.url) {
+                throw new Error(json.error || 'Error al subir el documento a Google Drive.');
+            }
+            finalUrl = json.url;
+        }
+        await onUpdatePicture(reviewingUser.id, finalUrl, targetDocType);
+    };
 
     const handleDecision = (status: VerificationStatus) => {
         onReviewDecision(reviewingUser.id, status, reviewNotes || undefined);
@@ -51,11 +79,11 @@ export const ReviewDocModal: React.FC<ReviewDocModalProps> = ({
         if (!onUpdatePicture) return;
         setIsSavingCrop(true);
         try {
-            await onUpdatePicture(reviewingUser.id, croppedBase64, activeDocType);
+            await uploadToDriveAndSave(croppedBase64, activeDocType);
             setIsCropping(false);
-        } catch (err) {
+        } catch (err: any) {
             console.error(err);
-            alert('Error al guardar la imagen recortada.');
+            alert(err?.message || 'Error al guardar la imagen recortada.');
         } finally {
             setIsSavingCrop(false);
         }
@@ -160,13 +188,29 @@ export const ReviewDocModal: React.FC<ReviewDocModalProps> = ({
                         {/* Image Box - Fixed Height to prevent modal blowout */}
                         <div className="relative w-full h-[300px] sm:h-[350px] bg-slate-100 rounded-xl overflow-hidden border border-slate-300 flex items-center justify-center">
                             {activeDocUrl ? (
-                                <DocumentImage
-                                    src={activeDocUrl}
-                                    alt="Documento"
-                                    containerClassName="w-full h-full p-2"
-                                    objectFit="contain"
-                                    showOpenButton={false} // Using our own custom actions below
-                                />
+                                isPdf ? (
+                                    <div className="flex flex-col items-center justify-center text-slate-500 p-4 text-center">
+                                        <FileText className="w-12 h-12 text-red-500 mb-2" />
+                                        <span className="text-sm font-bold text-slate-700">Documento PDF</span>
+                                        <a
+                                            href={getOriginalDocumentUrl(activeDocUrl)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-colors"
+                                        >
+                                            <ExternalLink className="w-3.5 h-3.5" />
+                                            <span>Abrir PDF en Drive</span>
+                                        </a>
+                                    </div>
+                                ) : (
+                                    <DocumentImage
+                                        src={activeDocUrl}
+                                        alt="Documento"
+                                        containerClassName="w-full h-full p-2"
+                                        objectFit="contain"
+                                        showOpenButton={false} // Using our own custom actions below
+                                    />
+                                )
                             ) : (
                                 <span className="text-xs text-slate-400 font-medium">Documento no cargado</span>
                             )}
@@ -180,7 +224,7 @@ export const ReviewDocModal: React.FC<ReviewDocModalProps> = ({
                                 </span>
 
                                 <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-                                    {activeDocType === 'id' && activeDocUrl && (
+                                    {activeDocUrl && !isPdf && (
                                         <button
                                             type="button"
                                             onClick={() => setIsCropping(true)}
@@ -191,20 +235,31 @@ export const ReviewDocModal: React.FC<ReviewDocModalProps> = ({
                                         </button>
                                     )}
 
-                                    <label className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#0e1b29] hover:bg-slate-800 text-white rounded-lg text-[11px] font-bold cursor-pointer transition-colors shadow-sm">
-                                        <Upload className="w-3.5 h-3.5" />
-                                        <span>Subir Nueva</span>
+                                    <label className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#0e1b29] hover:bg-slate-800 text-white rounded-lg text-[11px] font-bold cursor-pointer transition-colors shadow-sm ${isUploadingNew ? 'opacity-60 pointer-events-none' : ''}`}>
+                                        {isUploadingNew ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                                        <span>{isUploadingNew ? 'Subiendo...' : 'Subir Nueva'}</span>
                                         <input
                                             type="file"
-                                            accept="image/png,image/jpeg,image/jpg,image/webp"
+                                            disabled={isUploadingNew}
+                                            accept={activeDocType === 'work_proof' ? 'image/png,image/jpeg,image/jpg,image/webp,application/pdf' : 'image/png,image/jpeg,image/jpg,image/webp'}
                                             className="hidden"
                                             onChange={(e) => {
                                                 const file = e.target.files?.[0];
+                                                e.target.value = '';
                                                 if (file) {
+                                                    const targetDocType = activeDocType;
                                                     const reader = new FileReader();
-                                                    reader.onload = () => {
+                                                    reader.onload = async () => {
                                                         const dataUrl = reader.result as string;
-                                                        onUpdatePicture(reviewingUser.id, dataUrl, activeDocType);
+                                                        setIsUploadingNew(true);
+                                                        try {
+                                                            await uploadToDriveAndSave(dataUrl, targetDocType);
+                                                        } catch (err: any) {
+                                                            console.error(err);
+                                                            alert(err?.message || 'Error al subir el documento.');
+                                                        } finally {
+                                                            setIsUploadingNew(false);
+                                                        }
                                                     };
                                                     reader.readAsDataURL(file);
                                                 }

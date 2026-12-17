@@ -162,8 +162,19 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
   const saveUsers = useCallback((newUsers: AppUser[]) => {
     setUsers(newUsers);
-    try { localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(newUsers)); } catch { }
-  }, []);
+    try {
+      // Strip any Base64 data URLs before storing in localStorage
+      const sanitized = newUsers.map((u) => ({
+        ...u,
+        idPhotoUrl: u.idPhotoUrl?.startsWith('data:') ? '' : u.idPhotoUrl,
+        workProofUrl: u.workProofUrl?.startsWith('data:') ? '' : u.workProofUrl,
+      }));
+      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(sanitized));
+    } catch (e) {
+      console.warn('[Storage] Quota exceeded while saving users; clearing cached users key.');
+      try { localStorage.removeItem(USERS_STORAGE_KEY); } catch { }
+    }
+  }, []);;
 
   const saveTickets = (newTickets: SupportTicket[]) => {
     setTickets(newTickets);

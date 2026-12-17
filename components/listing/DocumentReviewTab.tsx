@@ -13,9 +13,13 @@ export const DocumentReviewTab: React.FC<any> = ({
 }) => {
     // NEW: Sub-tab state to switch between ID and Work Proof
     const [docType, setDocType] = useState<'id' | 'work_proof'>('id');
-    const [reviewingUser, setReviewingUser] = useState<AppUser | null>(null);
+    const [reviewingUserId, setReviewingUserId] = useState<string | null>(null);
     const [reloadingId, setReloadingId] = useState<string | null>(null);
 
+    const reviewingUser = useMemo(
+        () => users.find((u: AppUser) => u.id === reviewingUserId) || null,
+        [users, reviewingUserId]
+    );
     const pendingUsers = useMemo(() => users.filter((u: AppUser) => u.status === 'pendiente'), [users]);
 
     return (
@@ -66,7 +70,7 @@ export const DocumentReviewTab: React.FC<any> = ({
 
                             {/* Document Preview Box */}
                             <div
-                                onClick={() => setReviewingUser(u)}
+                                onClick={() => setReviewingUserId(u.id)}
                                 className="relative aspect-[16/10] bg-slate-100 rounded-lg overflow-hidden border border-slate-200 flex items-center justify-center mb-3 cursor-pointer hover:border-indigo-400 transition-colors"
                                 title="Abrir visor de documento"
                             >
@@ -88,7 +92,7 @@ export const DocumentReviewTab: React.FC<any> = ({
                             <div className="mt-auto pt-2 flex items-center gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => setReviewingUser(u)}
+                                    onClick={() => setReviewingUserId(u.id)}
                                     className="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg text-center cursor-pointer"
                                 >
                                     Revisar Doc
@@ -116,7 +120,7 @@ export const DocumentReviewTab: React.FC<any> = ({
             <ReviewDocModal
                 reviewingUser={reviewingUser}
                 initialDocType={docType}
-                onClose={() => setReviewingUser(null)}
+                onClose={() => setReviewingUserId(null)}
                 onReviewDecision={reviewUserStatus}
                 onForceReload={forceReloadUserPictures ? (userId) => forceReloadUserPictures([userId]) : undefined}
                 onUpdatePicture={onUpdatePicture}

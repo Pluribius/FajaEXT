@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2, CreditCard, Lock, Unlock, RotateCcw, Loader2,
-  DollarSign, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, XCircle
+  DollarSign, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, XCircle, Pencil, X
 } from 'lucide-react';
 import { AppUser, PaymentBatch, formatIdNumber } from '@/lib/types';
 import { MultiBatchFilter, matchesBatchFilter } from './MultiBatchFilter';
@@ -92,6 +92,16 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId, batc
 
   const [pendingPage, setPendingPage] = useState(1);
   const [approvedPage, setApprovedPage] = useState(1);
+
+  const [editingPayment, setEditingPayment] = useState<{
+    userId: string;
+    fullName: string;
+    reference_code: string;
+    payment_method: 'pago_movil' | 'zelle' | '';
+    payment_date: string;
+  } | null>(null);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const filteredUsers = useMemo(() => {
     const q = feeSearch.trim().toLowerCase();
@@ -187,6 +197,51 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId, batc
       await loadFeeRecords();
     } finally {
       setProcessingIds(prev => ({ ...prev, [userId]: false }));
+    }
+  };
+
+  const openEditPayment = (u: AppUser) => {
+    const rec = feeRecords[u.id];
+    setEditError(null);
+    setEditingPayment({
+      userId: u.id,
+      fullName: u.fullName,
+      reference_code: rec?.reference_code || u.reference_code || '',
+      payment_method: rec?.payment_method || '',
+      payment_date: rec?.payment_date ? String(rec.payment_date).slice(0, 10) : '',
+    });
+  };
+
+  const handleSavePaymentEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPayment) return;
+    setEditError(null);
+    setIsSavingEdit(true);
+    try {
+      const res = await fetch('/api/admin/fee-payments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: editingPayment.userId,
+          reference_code: editingPayment.reference_code.trim() || null,
+          payment_method: editingPayment.payment_method || null,
+          payment_date: editingPayment.payment_date || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setEditError(json.error || 'Error al actualizar los datos del pago.');
+        return;
+      }
+      if (json.record) {
+        setFeeRecords((prev) => ({ ...prev, [editingPayment.userId]: json.record }));
+      }
+      await loadFeeRecords();
+      setEditingPayment(null);
+    } catch (err: any) {
+      setEditError(err?.message || 'Error de conexión al guardar.');
+    } finally {
+      setIsSavingEdit(false);
     }
   };
 
@@ -431,6 +486,16 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId, batc
                         <button
                           type="button"
                           disabled={isProcessing}
+                          onClick={() => openEditPayment(u)}
+                          title="Editar datos de transferencia"
+                          className="min-h-[32px] px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Editar</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isProcessing}
                           onClick={() => handleClearPayment(u.id)}
                           title="Anular Pago (Borrar datos de transferencia)"
                           className="min-h-[32px] px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
@@ -508,8 +573,17 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId, batc
                   </span>
                 </div>
 
-                {/* Changed to grid-cols-3 to fit the new Anular button */}
-                <div className="grid grid-cols-3 gap-1">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => openEditPayment(u)}
+                    className="min-h-[38px] px-2 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[10px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Editar</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => handleToggleOverride(u.id, !isOverridden)}
@@ -654,16 +728,28 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId, batc
                       {rec?.reference_code || '—'}
                     </td>
                     <td className="py-2.5 px-3 align-middle text-right">
-                      <button
-                        type="button"
-                        disabled={isProcessing}
-                        onClick={() => handleRevertPayment(u.id)}
-                        title="Revertir a En Revisión"
-                        className="min-h-[32px] px-2.5 py-1 bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors disabled:opacity-50"
-                      >
-                        {isProcessing ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
-                        <span>Revertir</span>
-                      </button>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={isProcessing}
+                          onClick={() => openEditPayment(u)}
+                          title="Editar datos de transferencia"
+                          className="min-h-[32px] px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors disabled:opacity-50"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Editar</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isProcessing}
+                          onClick={() => handleRevertPayment(u.id)}
+                          title="Revertir a En Revisión"
+                          className="min-h-[32px] px-2.5 py-1 bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors disabled:opacity-50"
+                        >
+                          {isProcessing ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
+                          <span>Revertir</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -712,15 +798,26 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId, batc
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={isProcessing}
-                  onClick={() => handleRevertPayment(u.id)}
-                  className="w-full min-h-[38px] px-2 py-1.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  {isProcessing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                  <span>Revertir a En Revisión</span>
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => openEditPayment(u)}
+                    className="min-h-[38px] px-2 py-1.5 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Editar</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => handleRevertPayment(u.id)}
+                    className="min-h-[38px] px-2 py-1.5 bg-white border border-slate-300 text-slate-700 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {isProcessing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                    <span>Revertir</span>
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -733,6 +830,107 @@ export const TransfersTab: React.FC<TransfersTabProps> = ({ users, adminId, batc
 
         {renderPagination(approvedPage, approvedTotalPages, setApprovedPage, approvedUsers.length)}
       </div>
+
+      {/* EDIT PAYMENT MODAL */}
+      {editingPayment && (
+        <div className="fixed inset-0 z-[170] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="bg-[#0e1b29] text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Pencil className="w-4 h-4 text-[#d9251d] shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold truncate">Editar Pago</h3>
+                  <p className="text-[11px] text-slate-300 truncate">{editingPayment.fullName}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingPayment(null)}
+                className="text-slate-400 hover:text-white transition-colors p-1 rounded-lg hover:bg-white/10"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePaymentEdit} className="flex flex-col flex-1 overflow-hidden">
+              <div className="p-5 overflow-y-auto space-y-4 text-xs">
+                {editError && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 font-semibold">
+                    {editError}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1.5">
+                    Código / Recibo de Transferencia
+                  </label>
+                  <input
+                    type="text"
+                    value={editingPayment.reference_code}
+                    onChange={(e) =>
+                      setEditingPayment((prev) => prev ? { ...prev, reference_code: e.target.value } : null)
+                    }
+                    placeholder="Ej. 12345678"
+                    className="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1.5">
+                    Tipo de Transferencia
+                  </label>
+                  <select
+                    value={editingPayment.payment_method}
+                    onChange={(e) =>
+                      setEditingPayment((prev) =>
+                        prev ? { ...prev, payment_method: e.target.value as 'pago_movil' | 'zelle' | '' } : null
+                      )
+                    }
+                    className="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                  >
+                    <option value="">Sin especificar</option>
+                    <option value="pago_movil">🇻🇪 Pago Móvil (VE)</option>
+                    <option value="zelle">🇺🇸 Zelle (US)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1.5">
+                    Fecha del Pago
+                  </label>
+                  <input
+                    type="date"
+                    value={editingPayment.payment_date}
+                    onChange={(e) =>
+                      setEditingPayment((prev) => prev ? { ...prev, payment_date: e.target.value } : null)
+                    }
+                    className="w-full min-h-[42px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div className="p-4 border-t border-slate-200 bg-white shrink-0 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingPayment(null)}
+                  disabled={isSavingEdit}
+                  className="flex-1 min-h-[42px] py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs uppercase rounded-xl transition-colors disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingEdit}
+                  className="flex-1 min-h-[42px] py-2 bg-[#0e1b29] hover:bg-slate-800 text-white font-bold text-xs uppercase rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {isSavingEdit && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{isSavingEdit ? 'Guardando...' : 'Guardar Cambios'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

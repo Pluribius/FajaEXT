@@ -7,6 +7,7 @@ export const Step1_Identity = ({ email, setEmail, idType, setIdType, idNumber, s
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Correo Electrónico *</label>
             <input
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full min-h-[44px] px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#00439c]"

@@ -63,19 +63,24 @@ export async function GET() {
       if (target) target.verification += 1;
     });
 
-    // 3. login series: query dedicated login_events if present, otherwise 0 (no mock fallback)
-    const { data: loginRows, error: loginErr } = await supabase
-      .from('login_events')
-      .select('created_at')
-      .gte('created_at', sinceIso);
+    // 3. login series: query activity_logs where event_type = 'login' (safe fallback to 0)
+    try {
+      const { data: loginRows, error: loginErr } = await supabase
+        .from('activity_logs')
+        .select('created_at')
+        .eq('event_type', 'login')
+        .gte('created_at', sinceIso);
 
-    if (!loginErr && Array.isArray(loginRows)) {
-      loginRows.forEach((r: any) => {
-        if (!r.created_at) return;
-        const key = String(r.created_at).split('T')[0];
-        const target = dayMap.get(key);
-        if (target) target.login += 1;
-      });
+      if (!loginErr && Array.isArray(loginRows)) {
+        loginRows.forEach((r: any) => {
+          if (!r.created_at) return;
+          const key = String(r.created_at).split('T')[0];
+          const target = dayMap.get(key);
+          if (target) target.login += 1;
+        });
+      }
+    } catch {
+      // Safe fallback to 0 login events
     }
 
     return NextResponse.json({ success: true, series: days });

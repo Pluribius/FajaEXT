@@ -21,8 +21,9 @@ export default function ListingPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'registro' | 'validacion' | 'pago'>('registro');
   const [editingUser, setEditingUser] = useState<AppUser | null>(null);
-  const [reviewingUser, setReviewingUser] = useState<AppUser | null>(null);
+  const [reviewingUserId, setReviewingUserId] = useState<string | null>(null);
   const [batches, setBatches] = useState<PaymentBatch[]>([]);
+  const reviewingUser = users.find((u) => u.id === reviewingUserId) || null;
 
   useEffect(() => {
     fetch('/api/admin/payment-batches', { cache: 'no-store' })
@@ -126,7 +127,7 @@ export default function ListingPage() {
               bulkReviewUserStatus={bulkReviewUserStatus}
               bulkToggleViewerVisibility={bulkToggleViewerVisibility}
               forceReloadUserPictures={forceReloadUserPictures}
-              onSelectUserForReview={setReviewingUser}
+              onSelectUserForReview={(u) => setReviewingUserId(u.id)}
               batches={batches}
               onAssignBatch={async (ids, batchId) => {
                 await Promise.all(ids.map(id => updateUser(id, { batchId })));
@@ -144,12 +145,13 @@ export default function ListingPage() {
               reviewUserStatus={reviewUserStatus}
               bulkReviewUserStatus={bulkReviewUserStatus}
               forceReloadUserPictures={forceReloadUserPictures}
-              onUpdatePicture={(userId: string, newPhotoUrl: string, docType?: 'id' | 'work_proof') =>
-                updateUser(
+              onUpdatePicture={async (userId: string, newPhotoUrl: string, docType?: 'id' | 'work_proof') => {
+                await updateUser(
                   userId,
                   docType === 'work_proof' ? { workProofUrl: newPhotoUrl } : { idPhotoUrl: newPhotoUrl }
-                )
-              }
+                );
+                await refreshSupabaseUsers();
+              }}
             />
           )}
 
@@ -177,10 +179,16 @@ export default function ListingPage() {
 
       <ReviewDocModal
         reviewingUser={reviewingUser}
-        onClose={() => setReviewingUser(null)}
+        onClose={() => setReviewingUserId(null)}
         onReviewDecision={reviewUserStatus}
         onForceReload={(userId) => forceReloadUserPictures([userId])}
-        onUpdatePicture={(userId, newPhotoUrl) => updateUser(userId, { idPhotoUrl: newPhotoUrl })}
+        onUpdatePicture={async (userId, newPhotoUrl, docType) => {
+          await updateUser(
+            userId,
+            docType === 'work_proof' ? { workProofUrl: newPhotoUrl } : { idPhotoUrl: newPhotoUrl }
+          );
+          await refreshSupabaseUsers();
+        }}
       />
     </div>
   );

@@ -80,6 +80,7 @@ export const UserSecurityForms: React.FC<UserSecurityFormsProps> = ({
                   <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Nuevo Correo</label>
                   <input
                     type="email"
+                    autoComplete="email"
                     placeholder={currentEmail}
                     value={newEmail}
                     onChange={(e) => onNewEmailChange(e.target.value)}
@@ -142,6 +143,7 @@ export const UserSecurityForms: React.FC<UserSecurityFormsProps> = ({
                   <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Nueva Contraseña</label>
                   <input
                     type="password"
+                    autoComplete="new-password"
                     placeholder="Mínimo 6 caracteres"
                     value={newPassword}
                     onChange={(e) => onNewPasswordChange(e.target.value)}
@@ -153,6 +155,7 @@ export const UserSecurityForms: React.FC<UserSecurityFormsProps> = ({
                   <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Confirmar Contraseña</label>
                   <input
                     type="password"
+                    autoComplete="new-password"
                     placeholder="Repite la contraseña"
                     value={confirmPassword}
                     onChange={(e) => onConfirmPasswordChange(e.target.value)}

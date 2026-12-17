@@ -64,9 +64,9 @@ export const ClientPortal = () => {
                 .from('payment_batches')
                 .select('name, status')
                 .eq('id', currentUser.batchId)
-                .single()
-                .then(({ data }) => {
-                    if (data) setBatchInfo(data);
+                .maybeSingle()
+                .then(({ data, error }) => {
+                    if (!error && data) setBatchInfo(data);
                 });
         }
     }, [currentUser?.batchId]);

@@ -60,6 +60,7 @@ export const LoginForm = () => {
                             <Mail className="w-5 h-5 absolute left-4 top-3.5 text-slate-400" />
                             <input
                                 type="email"
+                                autoComplete="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 placeholder="tu-correo@fajaext.com"
@@ -73,6 +74,7 @@ export const LoginForm = () => {
                             <Lock className="w-5 h-5 absolute left-4 top-3.5 text-slate-400" />
                             <input
                                 type={showPassword ? 'text' : 'password'}
+                                autoComplete="current-password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="••••••••"
@@ -123,6 +125,7 @@ export const LoginForm = () => {
                             <Mail className="w-5 h-5 absolute left-4 top-3.5 text-slate-400" />
                             <input
                                 type="email"
+                                autoComplete="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 placeholder="Ingresa tu correo registrado"
