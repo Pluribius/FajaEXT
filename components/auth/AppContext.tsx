@@ -64,7 +64,7 @@ interface AppContextType {
     workProofUrl?: string;
     company?: string;
     password?: string;
-  }) => Promise<{ success: boolean; error?: string }>;
+  }) => Promise<{ success: boolean; userId?: string; requiresEmailConfirmation?: boolean; error?: string }>;
   logout: () => Promise<void>;
   quickSwitchRole: (role: UserRole) => void;
   refreshSupabaseUsers: () => Promise<void>;
@@ -398,6 +398,12 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
           else router.push('/user');
           return { success: true };
         }
+        if (authErr?.message?.toLowerCase().includes('email not confirmed')) {
+          return {
+            success: false,
+            error: 'Tu correo aún no ha sido confirmado. Revisa tu bandeja de entrada o solicita un nuevo enlace.',
+          };
+        }
       } catch (err) {
         console.warn('[Supabase Login Error]:', err);
       }
@@ -418,69 +424,75 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     return { success: false, error: 'No se encontró ninguna cuenta con este correo electrónico.' };
   };
 
-  const register = async (payload: any): Promise<{ success: boolean; error?: string }> => {
+  const register = async (payload: any): Promise<{
+    success: boolean;
+    userId?: string;
+    requiresEmailConfirmation?: boolean;
+    error?: string;
+  }> => {
     const cleanEmail = payload.email.trim().toLowerCase();
     const existing = users.find((u) => u.email.toLowerCase() === cleanEmail && !u.id.startsWith('usr-admin-') && !u.id.startsWith('usr-view-'));
     if (existing && existing.id.includes('-') && existing.id.length > 25) {
       return { success: false, error: 'Ya existe una cuenta registrada con este correo electrónico.' };
     }
 
+    if (!payload.password || payload.password.length < 6) {
+      return { success: false, error: 'La contraseña debe tener al menos 6 caracteres.' };
+    }
+
     const nameParts = payload.fullName.trim().split(' ');
     const firstName = nameParts[0] || 'Usuario';
     const lastName = nameParts.slice(1).join(' ') || 'Registrado';
-    const generatedUuid = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-4000-8000-' + Date.now().toString(16).padStart(12, '0');
-    let finalUserId = generatedUuid;
 
-    if (payload.password && payload.password.length >= 6) {
-      try {
-        const { data: authData, error: authErr } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password: payload.password,
-          options: {
-            data: {
-              first_name: firstName,
-              last_name: lastName,
-              full_name: payload.fullName.trim(),
-              phone: payload.phone.trim(),
-              id_number: payload.idNumber.trim(),
-              id_type: payload.idType !== undefined ? payload.idType : true,
-              id_photo_url: payload.idPhotoUrl,
-              work_proof_url: payload.workProofUrl,
-              company: payload.company,
-              role: 'client',
-            },
-          },
-        });
-        if (authErr) {
-          if (authErr.message.includes('already registered') || authErr.status === 422) {
-            return { success: false, error: 'Ya existe una cuenta registrada con este correo electrónico.' };
-          }
-          return { success: false, error: authErr.message };
-        }
-        if (authData?.user?.id) finalUserId = authData.user.id;
-      } catch (err: any) {
-        return { success: false, error: err?.message };
-      }
-    }
+    let finalUserId = '';
+    let hasSession = false;
 
     try {
-      await upsertProfileInSupabase({
-        id: finalUserId,
-        fullName: payload.fullName,
+      const emailRedirectTo = typeof window !== 'undefined' ? `${window.location.origin}/home` : undefined;
+      const { data: authData, error: authErr } = await supabase.auth.signUp({
         email: cleanEmail,
-        phone: payload.phone,
-        idNumber: payload.idNumber,
-        idType: payload.idType !== undefined ? payload.idType : true,
-        idPhotoUrl: payload.idPhotoUrl,
-        workProofUrl: payload.workProofUrl,
-        company: payload.company,
-        verificationStatus: 'pending',
+        password: payload.password,
+        options: {
+          emailRedirectTo,
+          data: {
+            first_name: firstName,
+            last_name: lastName,
+            full_name: payload.fullName.trim(),
+            phone: payload.phone.trim(),
+            id_number: payload.idNumber.trim(),
+            id_type: payload.idType !== undefined ? payload.idType : true,
+            company: payload.company,
+            role: 'client',
+          },
+        },
       });
-    } catch (upsertErr) {
-      console.warn('[Supabase upsertProfile note]:', upsertErr);
+      if (authErr) {
+        if (authErr.message.includes('already registered') || authErr.status === 422) {
+          return { success: false, error: 'Ya existe una cuenta registrada con este correo electrónico.' };
+        }
+        return { success: false, error: authErr.message };
+      }
+      if (!authData?.user?.id) {
+        return { success: false, error: 'No se pudo completar el registro en Supabase.' };
+      }
+      finalUserId = authData.user.id;
+      hasSession = Boolean(authData.session);
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Error al registrar cuenta.' };
     }
 
-    const newUser: AppUser = {
+    // DB rows (users_info, contact_info, verification_status, payment_status) are provisioned
+    // server-side by the auth.users AFTER INSERT trigger. Never write from client without a session.
+    if (!hasSession) {
+      return {
+        success: true,
+        userId: finalUserId,
+        requiresEmailConfirmation: true,
+      };
+    }
+
+    const profileFromDb = await getProfileById(finalUserId);
+    const newUser: AppUser = profileFromDb || {
       id: finalUserId,
       fullName: payload.fullName.trim(),
       email: cleanEmail,
@@ -489,7 +501,6 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       idType: payload.idType !== undefined ? payload.idType : true,
       idPhotoUrl: payload.idPhotoUrl || '/images/formato vacio rif.png',
       workProofUrl: payload.workProofUrl,
-      password: payload.password,
       role: 'client',
       status: 'pendiente',
       visibleToViewers: false,
@@ -497,12 +508,16 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       notes: 'Usuario registrado vía portal web.',
     };
 
-    const updatedUsers = [newUser, ...users];
+    const updatedUsers = [newUser, ...users.filter((u) => u.id !== finalUserId)];
     saveUsers(updatedUsers);
     saveCurrentUser(newUser);
     setIsAuthModalOpen(false);
     router.push('/user');
-    return { success: true };
+    return {
+      success: true,
+      userId: finalUserId,
+      requiresEmailConfirmation: false,
+    };
   };
 
   const logout = async () => {

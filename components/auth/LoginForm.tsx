@@ -6,7 +6,7 @@ import { useApp } from '@/components/auth/AppContext';
 import { supabase } from '@/lib/supabase';
 
 export const LoginForm = () => {
-    const { login, closeAuthModal } = useApp();
+    const { login, closeAuthModal, resendConfirmation } = useApp();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -14,6 +14,8 @@ export const LoginForm = () => {
     const [recoveryMsg, setRecoveryMsg] = useState<string | null>(null);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isResending, setIsResending] = useState(false);
+    const [resendMsg, setResendMsg] = useState<string | null>(null);
 
     const handleLoginSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -47,8 +49,27 @@ export const LoginForm = () => {
     return (
         <div className="space-y-5">
             {errorMsg && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" /> <span>{errorMsg}</span>
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs space-y-2">
+                    <div className="flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" /> <span>{errorMsg}</span>
+                    </div>
+                    {errorMsg.toLowerCase().includes('confirmado') && email.includes('@') && (
+                        <button
+                            type="button"
+                            disabled={isResending}
+                            onClick={async () => {
+                                setIsResending(true);
+                                setResendMsg(null);
+                                const r = await resendConfirmation(email.trim());
+                                setIsResending(false);
+                                setResendMsg(r.success ? (r.message || 'Enlace reenviado.') : (r.error || 'Error al reenviar.'));
+                            }}
+                            className="text-[11px] font-bold underline text-red-800 hover:text-red-950 cursor-pointer disabled:opacity-50"
+                        >
+                            {isResending ? 'Reenviando...' : 'Reenviar correo de confirmación'}
+                        </button>
+                    )}
+                    {resendMsg && <p className="text-[11px] font-semibold text-emerald-700">{resendMsg}</p>}
                 </div>
             )}
 

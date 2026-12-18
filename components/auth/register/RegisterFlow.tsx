@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { MailCheck, RefreshCw } from 'lucide-react';
 import { useApp } from '@/components/auth/AppContext';
-import { supabase } from '@/lib/supabase';
 import { validateAndCompressIdImage } from '@/lib/imageValidation';
 import { Step0_EULA } from './Step0_EULA';
 import { Step1_Identity } from './Step1_Identity';
@@ -15,11 +15,14 @@ import { PartialMatchLock } from './PartialMatchLock'; // <--- Imported
 const REG_DRAFT_KEY = 'fajaext_registration_draft_v1';
 
 export const RegisterFlow = () => {
-    const { register, updateUser, users } = useApp();
+    const { register, updateUser, resendConfirmation, openAuthModal, users } = useApp();
     const [regStage, setRegStage] = useState<number>(0);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isPartialMatch, setIsPartialMatch] = useState(false); // <--- Partial match state
+    const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<string | null>(null);
+    const [resendStatus, setResendStatus] = useState<string | null>(null);
+    const [isResending, setIsResending] = useState(false);
 
     // Form State
     const [email, setEmail] = useState('');
@@ -149,19 +152,8 @@ export const RegisterFlow = () => {
 
         localStorage.removeItem(REG_DRAFT_KEY);
 
-        // 2. Registration succeeded — resolve the new user ID and upload held documents to Drive
-        let createdUserId: string | undefined;
-        try {
-            const { data: authData } = await supabase.auth.getUser();
-            createdUserId = authData?.user?.id;
-        } catch { }
-        if (!createdUserId) {
-            try {
-                const rawCurrent = localStorage.getItem('fajaext_current_user');
-                if (rawCurrent) createdUserId = JSON.parse(rawCurrent)?.id;
-            } catch { }
-        }
-
+        // 2. Registration succeeded — upload held documents to Drive and attach via server route
+        const createdUserId = res.userId;
         let finalIdPhotoUrl = idPhotoUrl;
         let finalWorkProofUrl = workProofUrl;
 
@@ -201,17 +193,81 @@ export const RegisterFlow = () => {
             }
 
             if (createdUserId && (finalIdPhotoUrl || finalWorkProofUrl)) {
-                await updateUser(createdUserId, {
-                    ...(finalIdPhotoUrl ? { idPhotoUrl: finalIdPhotoUrl } : {}),
-                    ...(finalWorkProofUrl ? { workProofUrl: finalWorkProofUrl } : {}),
+                await fetch('/api/auth/attach-documents', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: createdUserId,
+                        email: email.trim().toLowerCase(),
+                        ...(finalIdPhotoUrl && !finalIdPhotoUrl.startsWith('data:') ? { idPhotoUrl: finalIdPhotoUrl } : {}),
+                        ...(finalWorkProofUrl && !finalWorkProofUrl.startsWith('data:') ? { workProofUrl: finalWorkProofUrl } : {}),
+                    }),
                 });
+
+                if (!res.requiresEmailConfirmation) {
+                    await updateUser(createdUserId, {
+                        ...(finalIdPhotoUrl ? { idPhotoUrl: finalIdPhotoUrl } : {}),
+                        ...(finalWorkProofUrl ? { workProofUrl: finalWorkProofUrl } : {}),
+                    });
+                }
             }
         } catch (err: any) {
             console.error('[RegisterFlow] Post-registration Drive upload error:', err);
         } finally {
             setIsSubmitting(false);
         }
+
+        if (res.requiresEmailConfirmation) {
+            setPendingConfirmationEmail(email.trim().toLowerCase());
+        }
     };
+
+    const handleResendConfirmation = async () => {
+        if (!pendingConfirmationEmail) return;
+        setIsResending(true);
+        setResendStatus(null);
+        const res = await resendConfirmation(pendingConfirmationEmail);
+        setIsResending(false);
+        setResendStatus(res.success ? (res.message || 'Enlace reenviado.') : (res.error || 'No se pudo reenviar.'));
+    };
+
+    if (pendingConfirmationEmail) {
+        return (
+            <div className="space-y-4 text-center py-4 animate-in fade-in">
+                <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto text-emerald-600">
+                    <MailCheck className="w-7 h-7" />
+                </div>
+                <h3 className="text-lg font-black text-[#0e1b29]">¡Revisa tu correo electrónico!</h3>
+                <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
+                    Enviamos un enlace de confirmación a <strong className="text-slate-900">{pendingConfirmationEmail}</strong>.
+                    Una vez que confirmes tu correo, podrás iniciar sesión en tu portal.
+                </p>
+                {resendStatus && (
+                    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700">
+                        {resendStatus}
+                    </div>
+                )}
+                <div className="flex flex-col gap-2 pt-2">
+                    <button
+                        type="button"
+                        onClick={() => openAuthModal('login')}
+                        className="w-full min-h-[44px] py-2.5 bg-[#0e1b29] hover:bg-slate-800 text-white rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                        Ir a Iniciar Sesión
+                    </button>
+                    <button
+                        type="button"
+                        disabled={isResending}
+                        onClick={handleResendConfirmation}
+                        className="w-full min-h-[40px] py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isResending ? 'animate-spin' : ''}`} />
+                        <span>{isResending ? 'Reenviando...' : 'Reenviar correo de confirmación'}</span>
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     // If partial match is detected, render the lock view instead of the wizard
     if (isPartialMatch) {
